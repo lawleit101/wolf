@@ -1,0 +1,108 @@
+/**
+ * Fable 座位的信箱：把这一步的提示词写进 GitHub 仓库的 mail-req 分支，
+ * 然后等 Fable 把回答写进 mail-ans 分支。
+ */
+import { getSeatConfig } from "./seat-config";
+import type { LLMMessage } from "./llm";
+
+const API = "https://api.github.com";
+const REQ_BRANCH = "mail-req";
+const ANS_BRANCH = "mail-ans";
+const WAIT_MS = 6 * 60 * 1000;
+const POLL_MS = 3000;
+
+function b64encode(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+function b64decode(b64: string): string {
+  const bin = atob(b64.replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function gh(path: string, init?: RequestInit): Promise<Response> {
+  const { token } = getSeatConfig().fable;
+  return fetch(`${API}${path}`, {
+    ...init,
+    cache: "no-store",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token.trim()}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
+let reqSha: string | undefined;
+let chain: Promise<unknown> = Promise.resolve();
+export let fableWaiting = false;
+
+async function putRequest(repo: string, body: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (!reqSha) {
+      const cur = await gh(`/repos/${repo}/contents/mail/req.json?ref=${REQ_BRANCH}`);
+      if (cur.ok) reqSha = ((await cur.json()) as { sha?: string }).sha;
+    }
+    const res = await gh(`/repos/${repo}/contents/mail/req.json`, {
+      method: "PUT",
+      body: JSON.stringify({ message: "req", branch: REQ_BRANCH, content: b64encode(body), ...(reqSha ? { sha: reqSha } : {}) }),
+    });
+    if (res.ok) {
+      reqSha = ((await res.json()) as { content?: { sha?: string } }).content?.sha;
+      return;
+    }
+    reqSha = undefined;
+    if (res.status !== 409 && res.status !== 422) throw new Error(`信箱写入失败 ${res.status}`);
+  }
+  throw new Error("信箱写入失败");
+}
+
+async function askOnce(messages: LLMMessage[]): Promise<string> {
+  const { repo } = getSeatConfig().fable;
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  await putRequest(repo.trim(), JSON.stringify({ id, ts: Date.now(), messages }));
+  const deadline = Date.now() + WAIT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, POLL_MS));
+    try {
+      const res = await gh(`/repos/${repo.trim()}/contents/mail/ans.json?ref=${ANS_BRANCH}&t=${Date.now()}`);
+      if (!res.ok) continue;
+      const file = (await res.json()) as { content?: string };
+      if (!file.content) continue;
+      const ans = JSON.parse(b64decode(file.content)) as { id?: string; content?: string };
+      if (ans.id === id && typeof ans.content === "string") return ans.content;
+    } catch {
+      /* keep polling */
+    }
+  }
+  throw new Error("Fable 超时");
+}
+
+/** 一次只问一件事，按顺序排队。 */
+export function askFable(messages: LLMMessage[]): Promise<string> {
+  const run = chain.then(async () => {
+    fableWaiting = true;
+    try {
+      return await askOnce(messages);
+    } finally {
+      fableWaiting = false;
+    }
+  });
+  chain = run.catch(() => undefined);
+  return run;
+}
+
+/** 设置面板里的"测试信箱"：只检查 token 能不能读到仓库。 */
+export async function testFableMailbox(): Promise<string> {
+  const { repo } = getSeatConfig().fable;
+  const res = await gh(`/repos/${repo.trim()}/branches/${REQ_BRANCH}`);
+  if (res.ok) return "信箱通了";
+  return `不通（${res.status}）`;
+}
