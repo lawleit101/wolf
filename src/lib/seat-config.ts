@@ -14,6 +14,7 @@ export interface FableCfg {
   enabled: boolean;
   token: string; // GitHub fine-grained token，只给信箱仓库的 Contents 读写
   repo: string; // owner/name
+  names: string; // 走信箱上桌的名字，逗号分隔，例如 "Fable,Opus"
 }
 
 export interface SeatConfig {
@@ -39,7 +40,7 @@ export const DEFAULT_SEAT_CONFIG: SeatConfig = {
   deepseek: { enabled: true, key: "", model: "deepseek-flash" },
   gemini: { enabled: true, key: "", model: "gemini-3.7-flash" },
   claude: { enabled: true, key: "", model: "claude-sonnet-5-5" },
-  fable: { enabled: false, token: "", repo: "lawleit101/wolf" },
+  fable: { enabled: false, token: "", repo: "lawleit101/wolf", names: "Fable" },
 };
 
 export function getSeatConfig(): SeatConfig {
@@ -82,7 +83,22 @@ export function hasAnySeatProvider(): boolean {
   return activeProviders().length > 0;
 }
 
-export const FABLE_MODEL = "fable";
+export const MAIL_PREFIX = "mail:";
+
+/** 走信箱上桌的名字列表（只留字母数字和汉字，最多 4 个）。 */
+export function mailSeatNames(cfg: SeatConfig = getSeatConfig()): string[] {
+  if (!fableReady(cfg)) return [];
+  const seen = new Set<string>();
+  return cfg.fable.names
+    .split(/[,，\s]+/)
+    .map((n) => n.replace(/[^0-9A-Za-z\u4e00-\u9fa5]/g, "").slice(0, 12))
+    .filter((n) => n && !seen.has(n) && seen.add(n))
+    .slice(0, 4);
+}
+
+export function mailSeatName(model: string | undefined): string | null {
+  return model && model.startsWith(MAIL_PREFIX) ? model.slice(MAIL_PREFIX.length) : null;
+}
 
 /** 给一局游戏的 AI 座位分配模型：每家至少一个，Fable 占一个，其余轮流分。 */
 export function buildSeatModels(count: number): string[] {
@@ -90,7 +106,9 @@ export function buildSeatModels(count: number): string[] {
   const provs = activeProviders(cfg);
   if (provs.length === 0 || count <= 0) return [];
   const out: string[] = [];
-  if (fableReady(cfg)) out.push(FABLE_MODEL);
+  for (const name of mailSeatNames(cfg)) {
+    if (out.length < count) out.push(`${MAIL_PREFIX}${name}`);
+  }
   let i = Math.floor(Math.random() * provs.length);
   while (out.length < count) {
     const id = provs[i % provs.length];
@@ -111,7 +129,7 @@ export interface HttpRoute {
   model: string;
   headers: Record<string, string>;
 }
-export type Route = HttpRoute | { kind: "fable" } | null;
+export type Route = HttpRoute | { kind: "fable"; name: string } | null;
 
 function httpRoute(id: ProviderId, cfg: SeatConfig, model?: string): HttpRoute {
   const key = cfg[id].key.trim();
@@ -135,7 +153,8 @@ export function defaultRoute(): HttpRoute | null {
 
 export function resolveRoute(model: string | undefined): Route {
   const cfg = getSeatConfig();
-  if (model === FABLE_MODEL) return fableReady(cfg) ? { kind: "fable" } : defaultRoute();
+  const mailName = mailSeatName(model);
+  if (mailName) return fableReady(cfg) ? { kind: "fable", name: mailName } : defaultRoute();
   if (model) {
     const slash = model.indexOf("/");
     if (slash > 0) {

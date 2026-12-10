@@ -19,9 +19,9 @@ function pickHttpRoute(model: string | undefined): { url: string; model: string;
   };
 }
 
-function isFableRoute(model: string | undefined): boolean {
+function mailSeatOf(model: string | undefined): string | null {
   const r = resolveRoute(model);
-  return !!r && r.kind === 'fable';
+  return r && r.kind === 'fable' ? r.name : null;
 }
 
 
@@ -253,9 +253,10 @@ export async function generateCompletion(
       ? Math.max(16, Math.floor(options.max_tokens))
       : undefined;
 
-  if (isFableRoute(options.model)) {
+  const mailSeat = mailSeatOf(options.model);
+  if (mailSeat) {
     try {
-      const content = stripReasoningArtifacts(await askFable(options.messages));
+      const content = stripReasoningArtifacts(await askFable(options.messages, mailSeat));
       const raw: ChatCompletionResponse = { id: "fable", choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }] };
       return { content, raw };
     } catch (err) {
@@ -358,10 +359,11 @@ export async function* generateCompletionStream(
       ? Math.max(16, Math.floor(options.max_tokens))
       : undefined;
 
-  if (isFableRoute(options.model)) {
+  const mailSeat = mailSeatOf(options.model);
+  if (mailSeat) {
     let text: string | null = null;
     try {
-      text = stripReasoningArtifacts(await askFable(options.messages));
+      text = stripReasoningArtifacts(await askFable(options.messages, mailSeat));
     } catch (err) {
       console.warn("[fable] 没等到回答，这一步由默认模型代打", err);
     }

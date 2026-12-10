@@ -40,39 +40,38 @@ function gh(path: string, init?: RequestInit): Promise<Response> {
   });
 }
 
-let reqSha: string | undefined;
-let chain: Promise<unknown> = Promise.resolve();
-export let fableWaiting = false;
+const reqSha: Record<string, string | undefined> = {};
+const chains: Record<string, Promise<unknown>> = {};
 
-async function putRequest(repo: string, body: string): Promise<void> {
+async function putRequest(repo: string, name: string, body: string): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (!reqSha) {
-      const cur = await gh(`/repos/${repo}/contents/mail/req.json?ref=${REQ_BRANCH}`);
-      if (cur.ok) reqSha = ((await cur.json()) as { sha?: string }).sha;
+    if (!reqSha[name]) {
+      const cur = await gh(`/repos/${repo}/contents/mail/req-${name}.json?ref=${REQ_BRANCH}`);
+      if (cur.ok) reqSha[name] = ((await cur.json()) as { sha?: string }).sha;
     }
-    const res = await gh(`/repos/${repo}/contents/mail/req.json`, {
+    const res = await gh(`/repos/${repo}/contents/mail/req-${name}.json`, {
       method: "PUT",
-      body: JSON.stringify({ message: "req", branch: REQ_BRANCH, content: b64encode(body), ...(reqSha ? { sha: reqSha } : {}) }),
+      body: JSON.stringify({ message: "req", branch: REQ_BRANCH, content: b64encode(body), ...(reqSha[name] ? { sha: reqSha[name] } : {}) }),
     });
     if (res.ok) {
-      reqSha = ((await res.json()) as { content?: { sha?: string } }).content?.sha;
+      reqSha[name] = ((await res.json()) as { content?: { sha?: string } }).content?.sha;
       return;
     }
-    reqSha = undefined;
+    reqSha[name] = undefined;
     if (res.status !== 409 && res.status !== 422) throw new Error(`信箱写入失败 ${res.status}`);
   }
   throw new Error("信箱写入失败");
 }
 
-async function askOnce(messages: LLMMessage[]): Promise<string> {
+async function askOnce(messages: LLMMessage[], name: string): Promise<string> {
   const { repo } = getSeatConfig().fable;
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  await putRequest(repo.trim(), JSON.stringify({ id, ts: Date.now(), messages }));
+  await putRequest(repo.trim(), name, JSON.stringify({ id, seat: name, ts: Date.now(), messages }));
   const deadline = Date.now() + WAIT_MS;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, POLL_MS));
     try {
-      const res = await gh(`/repos/${repo.trim()}/contents/mail/ans.json?ref=${ANS_BRANCH}&t=${Date.now()}`);
+      const res = await gh(`/repos/${repo.trim()}/contents/mail/ans-${name}.json?ref=${ANS_BRANCH}&t=${Date.now()}`);
       if (!res.ok) continue;
       const file = (await res.json()) as { content?: string };
       if (!file.content) continue;
@@ -85,17 +84,10 @@ async function askOnce(messages: LLMMessage[]): Promise<string> {
   throw new Error("Fable 超时");
 }
 
-/** 一次只问一件事，按顺序排队。 */
-export function askFable(messages: LLMMessage[]): Promise<string> {
-  const run = chain.then(async () => {
-    fableWaiting = true;
-    try {
-      return await askOnce(messages);
-    } finally {
-      fableWaiting = false;
-    }
-  });
-  chain = run.catch(() => undefined);
+/** 每个信箱座位一次只问一件事，按顺序排队。 */
+export function askFable(messages: LLMMessage[], name: string): Promise<string> {
+  const run = (chains[name] ?? Promise.resolve()).then(() => askOnce(messages, name));
+  chains[name] = run.catch(() => undefined);
   return run;
 }
 

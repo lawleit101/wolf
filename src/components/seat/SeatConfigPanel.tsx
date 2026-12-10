@@ -173,10 +173,10 @@ export function SeatConfigPanel() {
                   checked={cfg.fable.enabled}
                   onChange={(e) => update({ ...cfg, fable: { ...cfg.fable, enabled: e.target.checked } })}
                 />
-                Fable 本人上桌
+                聊天里的 Claude 本人上桌
               </label>
               <p style={{ fontSize: 12, color: "#6b5a45", margin: "4px 0" }}>
-                她通过 GitHub 信箱收发，每一步要等十几秒。开局前先在聊天里叫她守着。
+                通过 GitHub 信箱收发，每一步要等十几秒。开局前先在聊天里叫他们守着。
               </p>
               <input
                 style={box}
@@ -185,6 +185,12 @@ export function SeatConfigPanel() {
                 placeholder="GitHub token（只给信箱仓库的 Contents 读写）"
                 value={cfg.fable.token}
                 onChange={(e) => update({ ...cfg, fable: { ...cfg.fable, token: e.target.value } })}
+              />
+              <input
+                style={box}
+                placeholder="谁上桌，逗号分隔（例如 Fable,Opus）"
+                value={cfg.fable.names}
+                onChange={(e) => update({ ...cfg, fable: { ...cfg.fable, names: e.target.value } })}
               />
               <input
                 style={box}

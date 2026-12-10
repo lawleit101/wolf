@@ -52,6 +52,7 @@ import { supabase } from "@/lib/supabase";
 import { gameStatsTracker } from "@/hooks/useGameStats";
 import { gameSessionTracker } from "@/lib/game-session-tracker";
 import { isCustomKeyEnabled } from "@/lib/api-keys";
+import { mailSeatName } from "@/lib/seat-config";
 import { isQuotaExhaustedMessage } from "@/lib/llm";
 import { aiLogger } from "@/lib/ai-logger";
 
@@ -1515,7 +1516,8 @@ export function useGameLogic() {
       );
       // Fable 座位：用她自己的名字上桌
       players.forEach((pl) => {
-        if (!pl.isHuman && pl.agentProfile?.modelRef?.model === "fable") pl.displayName = "Fable";
+        const mailName = pl.isHuman ? null : mailSeatName(pl.agentProfile?.modelRef?.model);
+        if (mailName) pl.displayName = mailName;
       });
 
       let newState: GameState = {

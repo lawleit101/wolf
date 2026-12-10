@@ -3,7 +3,7 @@ import type { ModelRef } from "@/types/game";
 const MODEL_LOGO_MAP: Array<{ match: RegExp; key: string }> = [
   { match: /gemini/i, key: "gemini" },
   { match: /deepseek/i, key: "deepseek" },
-  { match: /claude|^fable$/i, key: "claude" },
+  { match: /claude|^mail:/i, key: "claude" },
   { match: /qwen/i, key: "qwen" },
   { match: /doubao/i, key: "doubao" },
   { match: /bytedance|seed/i, key: "bytedance" },
