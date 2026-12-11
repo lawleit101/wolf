@@ -298,22 +298,34 @@ export async function generateCompletion(
 
   const headers: Record<string, string> = route.headers;
 
-  const response = await fetchWithRetry(
-    apiUrl,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model,
-        messages: options.messages,
-        temperature: options.temperature ?? 0.7,
-        ...directExtras(route, maxTokens),
-        ...(!route.direct && options.reasoning ? { reasoning: options.reasoning } : {}),
-        ...(!route.direct && options.response_format ? { response_format: options.response_format } : {}),
-      }),
-    },
-    2
-  );
+  let response: Response;
+  try {
+    response = await fetchWithRetry(
+      apiUrl,
+      {
+        method: "POST",
+        headers,
+        // 一分半没返回就放弃这次请求，别让整局卡死
+        signal: AbortSignal.timeout(90000),
+        body: JSON.stringify({
+          model,
+          messages: options.messages,
+          temperature: options.temperature ?? 0.7,
+          ...directExtras(route, maxTokens),
+          ...(!route.direct && options.reasoning ? { reasoning: options.reasoning } : {}),
+          ...(!route.direct && options.response_format ? { response_format: options.response_format } : {}),
+        }),
+      },
+      1
+    );
+  } catch (err) {
+    const fb = defaultRoute();
+    if (fb && options.model && !(fb.url === apiUrl && fb.model === model)) {
+      console.warn(`[llm] ${model} 没有返回，改用 ${fb.model}`, err);
+      return generateCompletion({ ...options, model: "" });
+    }
+    throw err;
+  }
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -399,11 +411,14 @@ export async function* generateCompletionStream(
 
   const headers: Record<string, string> = route.headers;
 
-  const response = await fetchWithRetry(
+  let response: Response;
+  try {
+    response = await fetchWithRetry(
     apiUrl,
     {
       method: "POST",
       headers,
+      signal: AbortSignal.timeout(140000),
       body: JSON.stringify({
         model,
         messages: options.messages,
@@ -414,8 +429,17 @@ export async function* generateCompletionStream(
         ...(!route.direct && options.response_format ? { response_format: options.response_format } : {}),
       }),
     },
-    2
+    1
   );
+  } catch (err) {
+    const fb = defaultRoute();
+    if (fb && options.model && !(fb.url === apiUrl && fb.model === model)) {
+      console.warn(`[llm] ${model} 没有返回，改用 ${fb.model}`, err);
+      yield* generateCompletionStream({ ...options, model: "" });
+      return;
+    }
+    throw err;
+  }
 
   if (!response.ok) {
     const errorText = await response.text();
