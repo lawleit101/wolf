@@ -173,11 +173,18 @@ function httpRoute(id: ProviderId, cfg: SeatConfig, model?: string): HttpRoute {
   return { kind: "http", provider: id, url: PROVIDER_META[id].url, model: model || modelsOf(cfg, id)[0] || "", headers };
 }
 
-/** 没指定座位模型的调用（生成人设、总结、复盘）走第一家可用的。 */
+/** 生成人设、每日总结、复盘这些杂活用又快又稳的小模型，不用座位上的大模型。 */
+const UTILITY_MODEL: Record<ProviderId, string> = {
+  deepseek: "deepseek-flash",
+  gemini: "gemini-4-hydrogen",
+  claude: "claude-haiku-5-5",
+};
+
+/** 没指定座位模型的调用（生成人设、总结、复盘、座位模型出错时的保底）走第一家可用的。 */
 export function defaultRoute(): HttpRoute | null {
   const cfg = getSeatConfig();
   const provs = activeProviders(cfg);
-  return provs.length ? httpRoute(provs[0], cfg) : null;
+  return provs.length ? httpRoute(provs[0], cfg, UTILITY_MODEL[provs[0]]) : null;
 }
 
 export function resolveRoute(model: string | undefined): Route {

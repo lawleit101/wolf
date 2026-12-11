@@ -3,10 +3,10 @@ import { resolveRoute, defaultRoute, type HttpRoute } from './seat-config';
 import { askFable } from './fable-relay';
 
 /** 按座位模型决定这次请求发给谁。老的单一 API 配置仍然可用，作为兜底。 */
-function pickHttpRoute(model: string | undefined): { url: string; model: string; headers: Record<string, string>; direct: boolean } {
+function pickHttpRoute(model: string | undefined): { url: string; model: string; headers: Record<string, string>; direct: boolean; provider?: string } {
   const r = resolveRoute(model);
   const h: HttpRoute | null = r && r.kind === 'http' ? r : defaultRoute();
-  if (h) return { url: h.url, model: h.model, headers: h.headers, direct: true };
+  if (h) return { url: h.url, model: h.model, headers: h.headers, direct: true, provider: h.provider };
   const apiConfig = getApiConfig();
   if (!apiConfig.llmApiKey || !apiConfig.llmBaseUrl) {
     throw new Error("请先在「座位 / Key」里填写至少一家的 API Key");
@@ -17,6 +17,14 @@ function pickHttpRoute(model: string | undefined): { url: string; model: string;
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiConfig.llmApiKey}` },
     direct: false,
   };
+}
+
+/** 直连各家时的请求体调整：会思考的模型要留足输出额度，否则思考把额度用光、正文是空的。 */
+function directExtras(route: { direct: boolean; provider?: string }, maxTokens: number | undefined): Record<string, unknown> {
+  if (!route.direct) return { max_tokens: maxTokens };
+  const extras: Record<string, unknown> = { max_tokens: Math.max(maxTokens ?? 0, 8000) };
+  if (route.provider === "gemini") extras.reasoning_effort = "low";
+  return extras;
 }
 
 function mailSeatOf(model: string | undefined): string | null {
@@ -299,7 +307,7 @@ export async function generateCompletion(
         model,
         messages: options.messages,
         temperature: options.temperature ?? 0.7,
-        max_tokens: maxTokens,
+        ...directExtras(route, maxTokens),
         ...(!route.direct && options.reasoning ? { reasoning: options.reasoning } : {}),
         ...(!route.direct && options.response_format ? { response_format: options.response_format } : {}),
       }),
@@ -400,7 +408,7 @@ export async function* generateCompletionStream(
         model,
         messages: options.messages,
         temperature: options.temperature ?? 0.7,
-        max_tokens: maxTokens,
+        ...directExtras(route, maxTokens),
         stream: true,
         ...(!route.direct && options.reasoning ? { reasoning: options.reasoning } : {}),
         ...(!route.direct && options.response_format ? { response_format: options.response_format } : {}),
