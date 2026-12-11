@@ -24,11 +24,35 @@ label{display:block;color:#dce5ee;font-weight:600;margin:12px 0 6px;font-size:14
 <div class="score"><div class="red"><span>红队剩余</span><strong id="red-left">—</strong></div><div class="blue"><span>蓝队剩余</span><strong id="blue-left">—</strong></div></div>
 <div class="panel"><div class="topline"><div><div class="fine" id="first"></div><div class="turn" id="who"></div><div class="fine" id="phase" aria-live="polite"></div></div><div class="timer" id="timer" aria-label="剩余时间"></div></div><div class="cluebox"><div><div class="fine">当轮提示</div><div id="clue" class="clue">—</div></div><span id="quota" class="fine"></span></div></div>
 <div class="panel"><div id="view-note" class="board-note"></div><div id="board" class="board" aria-label="二十五词棋盘"></div><div id="input-area" hidden><form id="reply-form" class="controls"><input id="reply" autocomplete="off" enterkeyhint="send" maxlength="100" aria-label="你的回答"><button type="submit" class="primary">提交</button><button type="button" id="stop" class="secondary">停</button></form><button type="button" id="demo-hint" class="secondary wide" hidden>试玩：帮我想一个合法提示</button></div><p class="notice" id="notice" role="alert"></p><button id="retry" class="primary wide" hidden>重试同一座位</button></div>
-<div id="result" class="panel result" hidden><h2 id="result-title"></h2><div id="result-reason"></div></div>
+<div id="result" class="panel result" hidden><h2 id="result-title"></h2><div id="result-reason"></div><div id="end-mail" hidden style="margin-top:14px"><h3>终局信箱通知</h3><div id="end-mail-status" class="fine" style="white-space:pre-wrap" aria-live="polite"></div><button id="end-mail-retry" class="secondary wide" hidden>重试未投递的终局通知</button></div></div>
 <div class="panel"><h3>行动记录</h3><ol id="log" class="log"></ol><button class="primary wide" id="export" hidden>下载整局记录</button></div>
 <button id="reset" class="secondary wide">返回座位设置 / 开新局</button>
 </section><footer>Wolf 信箱协议 · 独立网页 · <a href="../">返回 Wolf</a></footer>
 </main><script>
+const testEndNotice=function testEndNotice(E){
+  return (async()=>{
+    const assert=(v,m)=>{if(!v)throw Error("终局通知自测失败："+m);};
+    let now=1700000000000;
+    const g=E.create(()=>.7,"end-test",()=>now);
+    g.phase="end";g.winner="red";g.reason="全部目标词已翻开";
+    const store=new Map(),writes=[];
+    const mk=(name,id,ts)=>store.set(E.path("req",name),{sha:"old",data:{id,ts}});
+    const io={
+      async read(branch,p){assert(branch==="mail-req","读取请求分支");return store.get(p)||null;},
+      async write(branch,p,req,sha){assert(branch==="mail-req","终局信只写请求分支");assert((store.get(p)?.sha||null)===sha,"SHA 校验");assert(req.type==="game_over"&&req.gameId===g.id&&req.messages.length===2,"终局结构");assert(req.messages[0].content.includes("停止")&&req.messages[0].content.includes("无需回信"),"停止指令");assert(req.messages[1].content.includes("红队获胜")&&!JSON.stringify(req).includes("棋盘"),"胜负且不含底牌");store.set(p,{sha:"new",data:req});writes.push(p);}
+    };
+    mk("fake-a","codenames-end-test-2-1",now);
+    mk("fake-b","old-game",now-1000);
+    mk("fake-new","codenames-another-1-1",now+1);
+    now+=10;
+    for(const name of ["fake-a","fake-b","fake-c"])await E.notifyEnd(io,g,name,now+240000,()=>now,async ms=>{now+=ms;});
+    assert(writes.length===3,"三座位投递");
+    await E.notifyEnd(io,g,"fake-a",now+240000,()=>now,async ms=>{now+=ms;});
+    assert(writes.length===3,"重复发送幂等");
+    let blocked=false;try{await E.notifyEnd(io,g,"fake-new",now+240000,()=>now,async ms=>{now+=ms;});}catch(e){blocked=e.message.includes("其他新对局");}
+    assert(blocked&&writes.length===3,"不覆盖新对局");
+  })();
+};
 const makeDemo=function makeDemo(E){
   const groups=[
     ["水果",["苹果:红富士:果园","香蕉:弯月:猴子","葡萄:酒庄:葡萄酒","西瓜:消暑:瓜瓤","草莓:奶油:莓果"]],
@@ -138,7 +162,7 @@ const E=(function makeGame(){
     const instruction=captain?
       "你是《机密代号》队长。你的信里有完整底牌。只回复一个词和一个数字（1–9），用空格隔开，例如：海岸 2。提示词不得与桌上任意词相同，不要解释，不要列目标词。根据未翻开的本队词联想，避开对方、中立和炸弹。":
       "你是《机密代号》猜词者。只根据本信公开棋盘与本轮提示猜词，不得查看任何其他座位的信件或底牌。只回复一个尚未翻开的桌面词，或者「停」。不要解释，不要输出标点或多个词。";
-    return {id,ts,messages:[{role:"system",content:instruction},{role:"user",content:JSON.stringify(view(g))}]};
+    return {id,ts,messages:[{role:"system",content:instruction+" 若收到【游戏结束 / GAME_OVER】终局通知，立即退出等待循环，不要回信，不要再次执行 wait.sh。终局通知优先于本条游戏回信规则。"},{role:"user",content:JSON.stringify(view(g))}]};
   }
   function seatName(s){return s.replace(/[A-Z]/g,c=>c.toLowerCase());}
   function path(kind,name){return "mail/"+kind+"-"+seatName(name)+".json";}
@@ -161,13 +185,30 @@ const E=(function makeGame(){
       await sleep(Math.min(3000,Math.max(0,deadline-now())));
     }
   }
+  async function notifyEnd(io,g,name,deadline,now,sleep){
+    if(!g.winner)throw Error("游戏尚未结束");
+    const prefix="codenames-"+g.id+"-",id=prefix+"end",p=path("req",name);
+    const msg={id,ts:now(),type:"game_over",gameId:g.id,messages:[
+      {role:"system",content:"【游戏结束 / GAME_OVER】本局已结束。此信不是行动请求，无需回信。立即停止 seat/wait.sh 等待循环，不要再次执行 wait.sh，向用户简短报告胜负后结束任务。"},
+      {role:"user",content:label[g.winner]+"获胜："+g.reason+"。局号："+g.id+"。请结束本局座位任务。"}
+    ]};
+    const check=()=>{if(now()>=deadline)throw Error("终局通知发送超时");};
+    for(let i=0;i<4;i++){
+      check();const old=await io.read("mail-req",p,deadline);check();
+      if(old?.data?.id===id&&old.data.type==="game_over")return;
+      if(old&&(!old.data||((!String(old.data.id||"").startsWith(prefix))&&(!Number.isFinite(old.data.ts)||old.data.ts>=g.started))))throw Error("该座位存在其他新对局的信件，为防串局未覆盖");
+      msg.ts=now();
+      try{await io.write("mail-req",p,msg,old?old.sha:null,deadline);return;}
+      catch(e){if(e.status!==409&&e.status!==422)throw e;if(i===3)throw e;await sleep(Math.min(700,Math.max(0,deadline-now())));}
+    }
+  }
   function record(g,seats,human){
     return ["《机密代号》完整记录","局号："+g.id,"先手："+label[g.first],"结果："+(g.winner?label[g.winner]+"获胜｜"+g.reason:"未结束"),
       ...Object.entries(roles).map(([k,v])=>v+"："+seats[k]+(k===human?"（手机玩家）":seats[k].startsWith("模拟·")?"（本地模拟）":"（信箱）")),
       "", "对局过程", ...g.log.map((l,i)=>(i+1)+". "+new Date(l.at).toLocaleString("zh-CN")+"｜第 "+l.turn+" 轮｜"+l.text),
       "", "最终底牌（* 已翻）",...Array.from({length:5},(_,r)=>g.board.slice(r*5,r*5+5).map(c=>c.word+"["+label[c.type]+"]"+(c.revealed?"*":"")).join("　"))].join("\n");
   }
-  return {label,roles,other,create,add,seat,remaining,limit,apply,view,request,seatName,path,exchange,record};
+  return {label,roles,other,create,add,seat,remaining,limit,apply,view,request,seatName,path,exchange,notifyEnd,record};
 })();
 const selfTest=async function selfTest(E){
   const assert=(v,m)=>{if(!v)throw Error("自测失败："+m);};
@@ -254,6 +295,7 @@ const selfTest=async function selfTest(E){
     "fake-late",{id:"late",ts:0,messages:[]},240000,()=>now,async ms=>{now+=ms;});}catch(e){late=e.message==="等待超过 4 分钟";}
   assert(late,"超时后的匹配回信也不接受");
   reports.push("额外测试：非法提示、重复猜词、过期回信、4 分钟超时与迟到回信均通过。");
+  await testEndNotice(E);reports.push("终局通知：三个假座位均收到停止指令，重复发送幂等，新对局信件不被覆盖。");
   return reports;
 };
 (function browserMain(E,selfTest){
@@ -262,6 +304,7 @@ const selfTest=async function selfTest(E){
   const repo="lawleit101/wolf",sleep=ms=>new Promise(r=>setTimeout(r,ms));
   let g=null,seats={},human="rg",token="",stage="setup",deadline=0,epoch=0,attempt=0,notice="",io=null,practice=false;
   const D=makeDemo(E);
+  let endStatus={},endSending=false;
   const safeName=/^[\p{L}\p{N}_-]{1,48}$/u;
   const fmt=ms=>Math.floor(Math.max(0,ms)/60000)+":"+String(Math.ceil(Math.max(0,ms)/1000)%60).padStart(2,"0");
   const clock=()=>Date.now();
@@ -318,7 +361,7 @@ const selfTest=async function selfTest(E){
       names.add(lower);seats[k]=n;
     }
     $("setup").hidden=true;$("game").hidden=false;$("token").value="";
-    io=github(token);g=E.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";
+    io=github(token);g=E.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";endStatus={};endSending=false;
     begin();
   }
   function startDemo(){
@@ -326,7 +369,7 @@ const selfTest=async function selfTest(E){
     practice=true;human=$("human").value;token="";io=null;
     seats=Object.fromEntries(Object.entries(E.roles).map(([id,name])=>[id,id===human?"你":"模拟·"+name]));
     $("setup").hidden=true;$("game").hidden=false;
-    g=D.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";
+    g=D.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";endStatus={};endSending=false;
     begin();
   }
   function pause(reason){
@@ -359,7 +402,30 @@ const selfTest=async function selfTest(E){
       next();
     }).catch(e=>{if(active())pause(e.message);});
   }
-  function next(){epoch++;deadline=0;if(g.winner){stage="done";notice="";render();document.title="🏆 "+E.label[g.winner]+"获胜 · 机密代号";}else begin();}
+  function renderEndStatus(){
+    $("end-mail").hidden=practice||!g?.winner;
+    if(practice||!g?.winner)return;
+    const keys=Object.keys(E.roles).filter(k=>k!==human);
+    const lines=keys.map(k=>E.roles[k]+"（"+seats[k]+"）："+(endStatus[k]||"待发送"));
+    display("end-mail-status",lines.join("\n")+(endSending?"\n正在发送，请保持本页打开。":keys.every(k=>endStatus[k]==="已投递")?"\n三封终局信已投递；座位读取后应停止等待。":"\n如有失败，可重试；未确认 AI 是否已读取。"));
+    $("end-mail-retry").hidden=endSending||keys.every(k=>endStatus[k]==="已投递");
+    $("reset").disabled=endSending;
+  }
+  async function sendEnd(){
+    if(practice||!g?.winner||endSending)return;
+    const ended=g,transport=io,keys=Object.keys(E.roles).filter(k=>k!==human),names={...seats};
+    endSending=true;renderEndStatus();
+    const until=clock()+240000;
+    for(const k of keys){
+      if(endStatus[k]==="已投递")continue;
+      endStatus[k]="发送中";renderEndStatus();
+      try{await E.notifyEnd(transport,ended,names[k],until,clock,sleep);endStatus[k]="已投递";E.add(ended,"end-mail",E.roles[k]+"终局通知已投递",clock);}
+      catch(e){endStatus[k]="失败："+e.message;}
+      renderEndStatus();
+    }
+    endSending=false;render();
+  }
+  function next(){epoch++;deadline=0;if(g.winner){stage="done";notice="";render();document.title="🏆 "+E.label[g.winner]+"获胜 · 机密代号";if(!practice)sendEnd();}else begin();}
   function submit(value){
     if(stage!=="human"||!g)return;
     if(clock()>=deadline){pause("你的操作超过 4 分钟");return;}
@@ -401,6 +467,7 @@ const selfTest=async function selfTest(E){
     $("retry").hidden=stage!=="paused";$("result").hidden=!done;
     if(done){display("result-title","🏆 "+E.label[g.winner]+"获胜");display("result-reason",g.reason+"。本局共 "+g.turn+" 轮。");}
     $("export").hidden=!done;
+    renderEndStatus();
     const list=$("log");list.replaceChildren();
     for(const l of g.log){const item=document.createElement("li");item.textContent="第 "+l.turn+" 轮 · "+l.text;list.append(item);}
     timer();
@@ -413,9 +480,11 @@ const selfTest=async function selfTest(E){
   $("reply-form").onsubmit=e=>{e.preventDefault();submit($("reply").value);};
   $("stop").onclick=()=>submit("停");
   $("retry").onclick=()=>{if(stage==="paused"){E.add(g,"retry","手动重试同一座位（新请求 ID）",clock);document.title="机密代号";begin();}};
+  $("end-mail-retry").onclick=sendEnd;
   $("reset").onclick=()=>{
+    if(endSending)return;
     if(!g.winner&&!confirm("放弃这一局并返回座位设置？"))return;
-    epoch++;g=null;stage="setup";deadline=0;token="";io=null;practice=false;$("game").hidden=true;$("setup").hidden=false;
+    epoch++;g=null;stage="setup";deadline=0;token="";io=null;practice=false;endStatus={};endSending=false;$("game").hidden=true;$("setup").hidden=false;
     try{const c=JSON.parse(localStorage.getItem("wolf_seat_config_v1")||"null");if(c?.fable?.token)$("token").value=c.fable.token;}catch{}
     display("setup-error","");document.title="机密代号";
   };
@@ -431,6 +500,6 @@ const selfTest=async function selfTest(E){
   };
   setInterval(timer,250);
   document.addEventListener("visibilitychange",timer);
-  window.addEventListener("beforeunload",e=>{if(g&&!g.winner){e.preventDefault();e.returnValue="";}});
+  window.addEventListener("beforeunload",e=>{if(g&&(!g.winner||endSending)){e.preventDefault();e.returnValue="";}});
 })(E,selfTest);
 </script></body></html>
