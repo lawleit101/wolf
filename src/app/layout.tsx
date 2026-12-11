@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Toaster } from "sonner";
 import { SeatConfigPanel } from "@/components/seat/SeatConfigPanel";
+import { StateMirror } from "@/components/seat/StateMirror";
 
 export const metadata: Metadata = {
   title: "Wolfcha - 猹杀",
@@ -26,6 +27,7 @@ export default function RootLayout({
         <Toaster position="top-center" closeButton />
         {children}
         <SeatConfigPanel />
+        <StateMirror />
       </body>
     </html>
   );

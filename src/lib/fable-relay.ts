@@ -98,3 +98,9 @@ export async function testFableMailbox(): Promise<string> {
   if (res.ok) return "信箱通了";
   return `不通（${res.status}）`;
 }
+
+/** 把整局的公开记录镜像到信箱，给场外观察、赛后复盘用。 */
+export async function mirrorState(body: string): Promise<void> {
+  const { repo } = getSeatConfig().fable;
+  await putRequest(repo.trim(), "_state", body);
+}
