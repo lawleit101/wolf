@@ -12,22 +12,73 @@ label{display:block;color:#dce5ee;font-weight:600;margin:12px 0 6px;font-size:14
 <section id="setup">
 <div class="panel"><h2>配置座位</h2><p>你在手机上操作一个座位，其余三个由 Wolf 信箱座位回信。无需额外安装客户端。</p>
 <label for="human">你要担任</label><select id="human"><option value="rg">红队 · 猜词者</option><option value="rc">红队 · 队长</option><option value="bg">蓝队 · 猜词者</option><option value="bc">蓝队 · 队长</option></select>
+<button id="demo-start" class="primary wide">▶ 单人试玩（无需 Token）</button><p class="fine">直接开局：其他三个座位使用本地词义规则模拟。可以当队长或猜词者，完整玩到胜负结算；不发送信件、不调用模型。模拟队长提示基于预置词义库，模拟猜词者不一定认识自定义提示。<br>正式信箱对局请继续填写下面的座位和 Token。</p>
 <div class="seat-grid"><div><label for="seat-rc">🔴 红队队长</label><input id="seat-rc" autocomplete="off" spellcheck="false"></div><div><label for="seat-rg">🔴 红队猜词者</label><input id="seat-rg" autocomplete="off" spellcheck="false"></div><div><label for="seat-bc">🔵 蓝队队长</label><input id="seat-bc" autocomplete="off" spellcheck="false"></div><div><label for="seat-bg">🔵 蓝队猜词者</label><input id="seat-bg" autocomplete="off" spellcheck="false"></div></div>
 <p class="fine">填写脚本正在等待的原座位名，不会偷偷添加前缀。请使用三个独立名字，且不要与正在进行的 Wolf 对局复用同名信箱。</p>
 <label for="token">Wolf GitHub Token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="与 Wolf 相同的 GitHub Token"><p id="token-note" class="fine">若本机已在 Wolf 中配置 Token，会自动读取。Token 只向 GitHub API 发送，本站不另行保存。</p>
-<p id="setup-error" class="error" role="alert"></p><button id="start" class="primary wide">开始新游戏</button></div>
+<p id="setup-error" class="error" role="alert"></p><button id="start" class="secondary wide">开始正式信箱对局</button></div>
 <div class="panel"><h3>游戏规则</h3><p class="fine">随机先手，先手 9 词、后手 8 词、中立 7 词、炸弹 1 词。队长提示一个非桌面词及数字 1–9；猜词者每次猜一个未翻词，最多数字 + 1 次，也可停。猜中中立或对面立即换边，猜中炸弹立即输。翻齐本队词即胜。每一步限时 4 分钟，到时暂停，可手动重试原座位。</p><p class="fine">信箱是公开的，猜词信不含未翻底牌；遵守座位规则，不查看其他信件。对局存在本页内存，刷新/关闭会丢失当前进度。结束后可下载整局记录。</p>
 <details><summary>无需叫人：运行自测</summary><button id="selftest" class="secondary wide">运行三局假座位测试</button><pre id="test-result" class="test-result" aria-live="polite"></pre></details></div>
 </section>
 <section id="game" hidden>
 <div class="score"><div class="red"><span>红队剩余</span><strong id="red-left">—</strong></div><div class="blue"><span>蓝队剩余</span><strong id="blue-left">—</strong></div></div>
 <div class="panel"><div class="topline"><div><div class="fine" id="first"></div><div class="turn" id="who"></div><div class="fine" id="phase" aria-live="polite"></div></div><div class="timer" id="timer" aria-label="剩余时间"></div></div><div class="cluebox"><div><div class="fine">当轮提示</div><div id="clue" class="clue">—</div></div><span id="quota" class="fine"></span></div></div>
-<div class="panel"><div id="view-note" class="board-note"></div><div id="board" class="board" aria-label="二十五词棋盘"></div><div id="input-area" hidden><form id="reply-form" class="controls"><input id="reply" autocomplete="off" enterkeyhint="send" maxlength="100" aria-label="你的回答"><button type="submit" class="primary">提交</button><button type="button" id="stop" class="secondary">停</button></form></div><p class="notice" id="notice" role="alert"></p><button id="retry" class="primary wide" hidden>重试同一座位</button></div>
+<div class="panel"><div id="view-note" class="board-note"></div><div id="board" class="board" aria-label="二十五词棋盘"></div><div id="input-area" hidden><form id="reply-form" class="controls"><input id="reply" autocomplete="off" enterkeyhint="send" maxlength="100" aria-label="你的回答"><button type="submit" class="primary">提交</button><button type="button" id="stop" class="secondary">停</button></form><button type="button" id="demo-hint" class="secondary wide" hidden>试玩：帮我想一个合法提示</button></div><p class="notice" id="notice" role="alert"></p><button id="retry" class="primary wide" hidden>重试同一座位</button></div>
 <div id="result" class="panel result" hidden><h2 id="result-title"></h2><div id="result-reason"></div></div>
 <div class="panel"><h3>行动记录</h3><ol id="log" class="log"></ol><button class="primary wide" id="export" hidden>下载整局记录</button></div>
 <button id="reset" class="secondary wide">返回座位设置 / 开新局</button>
 </section><footer>Wolf 信箱协议 · 独立网页 · <a href="../">返回 Wolf</a></footer>
 </main><script>
+const makeDemo=function makeDemo(E){
+  const groups=[
+    ["水果",["苹果:红富士:果园","香蕉:弯月:猴子","葡萄:酒庄:葡萄酒","西瓜:消暑:瓜瓤","草莓:奶油:莓果"]],
+    ["交通",["飞机:航班:飞行","火车:铁轨:列车","汽车:引擎:驾驶","轮船:航海:甲板","自行车:骑行:脚踏"]],
+    ["动物",["熊猫:国宝:竹林","狮子:鬃毛:百兽之王","长颈鹿:长脖子:高个子","企鹅:南极:极地","大象:象牙:长鼻子"]],
+    ["乐器",["钢琴:琴键:黑白键","吉他:六弦:弹唱","小提琴:琴弓:弦乐","鼓:打击:鼓槌","笛子:吹奏:竹管"]],
+    ["天象",["太阳:日照:白昼","月亮:月球:嫦娥","星星:银河:夜空","彩虹:七色:光谱","闪电:雷暴:电光"]],
+    ["文具",["铅笔:素描:石墨","橡皮:擦除:改错","尺子:测量:刻度","剪刀:裁剪:剪纸","书包:上学:背负"]],
+    ["运动",["足球:球门:世界杯","篮球:篮筐:投篮","网球:发球:温网","游泳:泳池:蛙泳","跳绳:绳索:跳跃"]],
+    ["海洋",["海豚:声呐:海中精灵","鲨鱼:鱼鳍:掠食者","章鱼:触手:墨汁","珊瑚:礁石:造礁","贝壳:螺旋:珍珠"]]
+  ];
+  const entries=groups.flatMap(([group,items])=>items.map(item=>{const [word,...aliases]=item.split(":");return {word,group,aliases};}));
+  const byWord=new Map(entries.map(x=>[x.word,x]));
+  function create(rng=Math.random,id="demo",clock=Date.now){
+    const g=E.create(rng,id,clock),pool=entries.map(x=>x.word);
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+    g.board.forEach((c,i)=>{c.word=pool[i];});
+    E.add(g,"demo","单人试玩：其余座位由本地词义规则模拟，不连接真实信箱",clock);
+    return g;
+  }
+  function captain(v){
+    const cards=v.棋盘.filter(c=>!c.已翻),own=cards.filter(c=>c.归属===v.队伍);
+    const blocked=new Set(v.棋盘.map(c=>c.词));
+    let best=null;
+    for(const [group] of groups){
+      const matches=cards.filter(c=>byWord.get(c.词)?.group===group);
+      if(!blocked.has(group)&&matches.length>=2&&matches.every(c=>c.归属===v.队伍)&&(!best||matches.length>best.count)){
+        best={clue:group,count:matches.length};
+      }
+    }
+    if(best)return best.clue+" "+Math.min(2,best.count);
+    const target=byWord.get(own[0].词);
+    const hint=target.aliases.find(a=>!blocked.has(a));
+    if(!hint)throw Error("模拟词库没有合法提示");
+    return hint+" 1";
+  }
+  function guess(v){
+    const match=v.本轮提示.match(/^(.+) ([1-9])$/);
+    if(!match||v.剩余猜词次数<=1)return "停";
+    const clue=match[1],cards=v.棋盘.filter(c=>!c.已翻);
+    const candidates=cards.map(c=>{
+      const w=byWord.get(c.词);
+      const score=!w?0:w.aliases.includes(clue)?4:w.group===clue?3:clue.length>=2&&(w.aliases.some(a=>a.includes(clue)||clue.includes(a))||w.group.includes(clue))?1:0;
+      return {word:c.词,score};
+    }).filter(c=>c.score>0).sort((a,b)=>b.score-a.score);
+    return candidates[0]?.word||"停";
+  }
+  function answer(v){return v.角色.endsWith("队长")?captain(v):guess(v);}
+  return {create,answer};
+};
 const E=(function makeGame(){
   const WORDS=("苹果 香蕉 西瓜 葡萄 草莓 橘子 桃子 菠萝 柠檬 樱桃 椰子 梨子 芒果 蓝莓 番茄 土豆 白菜 萝卜 黄瓜 南瓜 玉米 茄子 洋葱 辣椒 米饭 面条 包子 饺子 面包 蛋糕 牛奶 豆浆 咖啡 茶叶 蜂蜜 巧克力 饼干 火锅 烧烤 冰淇淋 太阳 月亮 星星 云朵 彩虹 闪电 雨伞 雪花 沙漠 森林 草原 海洋 河流 湖泊 瀑布 山峰 火山 岛屿 海滩 石头 泥土 花朵 树叶 竹子 松树 玫瑰 荷花 向日葵 仙人掌 蘑菇 狮子 老虎 大象 猴子 熊猫 兔子 狐狸 松鼠 海豚 鲸鱼 鲨鱼 企鹅 鹦鹉 麻雀 蝴蝶 蜜蜂 蚂蚁 蜘蛛 乌龟 青蛙 骆驼 斑马 长颈鹿 猫咪 小狗 老鼠 马匹 羊群 飞机 火车 汽车 自行车 轮船 地铁 公交 电梯 火箭 卫星 车站 机场 港口 铁路 桥梁 隧道 公路 路灯 红灯 教室 学校 图书馆 医院 超市 银行 邮局 公园 电影院 餐厅 厨房 卧室 客厅 阳台 窗户 房门 楼梯 钥匙 镜子 台灯 沙发 桌子 椅子 衣柜 冰箱 洗衣机 电视 电脑 手机 耳机 相机 手表 钟表 书包 铅笔 橡皮 尺子 纸张 书本 字典 画笔 剪刀 信封 邮票 地图 指南针 望远镜 显微镜 球鞋 帽子 围巾 手套 袜子 眼镜 裙子 衬衫 足球 篮球 排球 网球 羽毛球 跑步 游泳 跳绳 舞蹈 音乐 钢琴 吉他 鼓手 电影 小说 诗歌 故事 漫画 照片 画家 医生 老师 警察 消防员 厨师 律师 司机 记者 工程师 船长 农民 裁缝 木匠 邮递员 春天 夏天 秋天 冬天 清晨 黄昏 午夜 周末 假期 节日 礼物 蛋壳 气球 风筝 烟花 蜡烛 生日 旅行 露营 帐篷 背包 水壶 手电 筷子 勺子 盘子 杯子 毛巾 牙刷 肥皂 牙膏 梳子 雨衣 草帽 钱包 硬币 纸币 宝石 黄金 银子 钻石 珍珠 皇冠 王国 城堡 迷宫 宝箱 海盗 魔法 巨人 龙舟 鼓掌 笑脸 眼泪 梦想 影子 回声 雕像 沙漏 温度 电池 电线 插座 磁铁 齿轮 螺丝 锤子 铁锹 铃铛 风车 灯塔 冰山 牧场 菜园 稻田 稻草 蜗牛 贝壳 珊瑚 海星 章鱼 水母 海龟 燕子 孔雀 天鹅 鸽子 萤火虫 蒲公英").split(" ");
   const label={red:"红队",blue:"蓝队",neutral:"中立",bomb:"炸弹"};
@@ -112,7 +163,7 @@ const E=(function makeGame(){
   }
   function record(g,seats,human){
     return ["《机密代号》完整记录","局号："+g.id,"先手："+label[g.first],"结果："+(g.winner?label[g.winner]+"获胜｜"+g.reason:"未结束"),
-      ...Object.entries(roles).map(([k,v])=>v+"："+seats[k]+(k===human?"（手机玩家）":"（信箱）")),
+      ...Object.entries(roles).map(([k,v])=>v+"："+seats[k]+(k===human?"（手机玩家）":seats[k].startsWith("模拟·")?"（本地模拟）":"（信箱）")),
       "", "对局过程", ...g.log.map((l,i)=>(i+1)+". "+new Date(l.at).toLocaleString("zh-CN")+"｜第 "+l.turn+" 轮｜"+l.text),
       "", "最终底牌（* 已翻）",...Array.from({length:5},(_,r)=>g.board.slice(r*5,r*5+5).map(c=>c.word+"["+label[c.type]+"]"+(c.revealed?"*":"")).join("　"))].join("\n");
   }
@@ -209,7 +260,8 @@ const selfTest=async function selfTest(E){
   "use strict";
   const $=id=>document.getElementById(id);
   const repo="lawleit101/wolf",sleep=ms=>new Promise(r=>setTimeout(r,ms));
-  let g=null,seats={},human="rg",token="",stage="setup",deadline=0,epoch=0,attempt=0,notice="",io=null;
+  let g=null,seats={},human="rg",token="",stage="setup",deadline=0,epoch=0,attempt=0,notice="",io=null,practice=false;
+  const D=makeDemo(E);
   const safeName=/^[\p{L}\p{N}_-]{1,48}$/u;
   const fmt=ms=>Math.floor(Math.max(0,ms)/60000)+":"+String(Math.ceil(Math.max(0,ms)/1000)%60).padStart(2,"0");
   const clock=()=>Date.now();
@@ -254,6 +306,7 @@ const selfTest=async function selfTest(E){
   $("human").onchange=setupHuman;setupHuman();
   function start(){
     if(stage!=="setup")return;
+    practice=false;
     human=$("human").value;token=$("token").value.trim();
     if(!token){display("setup-error","需要 Wolf 使用的 GitHub Token（可写入 mail-req 分支）。");return;}
     seats={};const names=new Set();
@@ -266,6 +319,14 @@ const selfTest=async function selfTest(E){
     }
     $("setup").hidden=true;$("game").hidden=false;$("token").value="";
     io=github(token);g=E.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";
+    begin();
+  }
+  function startDemo(){
+    if(stage!=="setup")return;
+    practice=true;human=$("human").value;token="";io=null;
+    seats=Object.fromEntries(Object.entries(E.roles).map(([id,name])=>[id,id===human?"你":"模拟·"+name]));
+    $("setup").hidden=true;$("game").hidden=false;
+    g=D.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";
     begin();
   }
   function pause(reason){
@@ -281,8 +342,16 @@ const selfTest=async function selfTest(E){
     $("reply").value="";
     stage=role===human?"human":"waiting";render();
     if(stage==="human"){$("reply").focus({preventScroll:true});return;}
-    const req=E.request(g,"codenames-"+g.id+"-"+g.step+"-"+(++attempt),clock());
     const active=()=>epoch===current&&stage==="waiting"&&!!g&&!g.winner;
+    if(practice){
+      sleep(700).then(()=>{
+        if(!active())return;
+        if(clock()>=deadline){pause("等待超过 4 分钟");return;}
+        try{E.apply(g,D.answer(E.view(g)),clock);next();}
+        catch(e){pause("模拟座位出错："+e.message);}
+      });return;
+    }
+    const req=E.request(g,"codenames-"+g.id+"-"+g.step+"-"+(++attempt),clock());
     E.exchange(io,seats[role],req,deadline,clock,sleep,active).then(reply=>{
       if(!active())return;
       if(clock()>=deadline){pause("等待超过 4 分钟");return;}
@@ -307,9 +376,9 @@ const selfTest=async function selfTest(E){
     if(!g)return;
     const captain=human.endsWith("c"),done=!!g.winner,current=E.seat(g);
     display("red-left",E.remaining(g,"red"));display("blue-left",E.remaining(g,"blue"));
-    display("first",E.label[g.first]+"先手 · 第 "+g.turn+" 轮");
+    display("first",(practice?"单人试玩 · ":"")+E.label[g.first]+"先手 · 第 "+g.turn+" 轮");
     display("who",done?E.label[g.winner]+"获胜":E.roles[current]+" · "+seats[current]);
-    display("phase",done?g.reason:stage==="paused"?"等待手动重试":stage==="human"?"轮到你了": "等待信箱回信");
+    display("phase",done?g.reason:stage==="paused"?"等待手动重试":stage==="human"?"轮到你了":practice?"模拟座位思考中…":"等待信箱回信");
     display("clue",g.clue?g.clue.word+"  "+g.clue.number:"—");
     display("quota",g.phase==="guess"?"还可猜 "+E.limit(g)+" 次":g.phase==="clue"?"等待队长提示":"本局结束");
     display("view-note",done?"复盘：全部底牌已公开":captain?"你是队长 · 全部底牌可见":"你是猜词者 · 未翻格子的归属不可见");
@@ -327,6 +396,7 @@ const selfTest=async function selfTest(E){
     display("notice",notice);
     $("input-area").hidden=stage!=="human";
     $("stop").hidden=g.phase!=="guess";
+    $("demo-hint").hidden=!(practice&&stage==="human"&&g.phase==="clue");
     $("reply").placeholder=g.phase==="clue"?"例如：海岸 2":"点选格子或输入一个词";
     $("retry").hidden=stage!=="paused";$("result").hidden=!done;
     if(done){display("result-title","🏆 "+E.label[g.winner]+"获胜");display("result-reason",g.reason+"。本局共 "+g.turn+" 轮。");}
@@ -336,12 +406,16 @@ const selfTest=async function selfTest(E){
     timer();
   }
   $("start").onclick=start;
+  $("demo-start").onclick=startDemo;
+  $("demo-hint").onclick=()=>{if(practice&&stage==="human"&&g.phase==="clue"){
+    $("reply").value=D.answer(E.view(g));display("notice","已填写一个模拟队长建议的合法提示，可修改后提交。");
+  }};
   $("reply-form").onsubmit=e=>{e.preventDefault();submit($("reply").value);};
   $("stop").onclick=()=>submit("停");
   $("retry").onclick=()=>{if(stage==="paused"){E.add(g,"retry","手动重试同一座位（新请求 ID）",clock);document.title="机密代号";begin();}};
   $("reset").onclick=()=>{
     if(!g.winner&&!confirm("放弃这一局并返回座位设置？"))return;
-    epoch++;g=null;stage="setup";deadline=0;token="";io=null;$("game").hidden=true;$("setup").hidden=false;
+    epoch++;g=null;stage="setup";deadline=0;token="";io=null;practice=false;$("game").hidden=true;$("setup").hidden=false;
     try{const c=JSON.parse(localStorage.getItem("wolf_seat_config_v1")||"null");if(c?.fable?.token)$("token").value=c.fable.token;}catch{}
     display("setup-error","");document.title="机密代号";
   };
