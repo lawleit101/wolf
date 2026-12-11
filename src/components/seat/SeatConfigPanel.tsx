@@ -9,7 +9,7 @@ import {
   type ProviderId,
   type SeatConfig,
 } from "@/lib/seat-config";
-import { testFableMailbox } from "@/lib/fable-relay";
+import { readRepoFile, testFableMailbox } from "@/lib/fable-relay";
 
 const IDS: ProviderId[] = ["deepseek", "gemini", "claude"];
 
@@ -64,6 +64,23 @@ async function testProvider(id: ProviderId, cfg: SeatConfig): Promise<string> {
   }
 }
 
+const KEY_REPO = "lawleit101/live";
+const KEY_FILE = "钥匙.md";
+const KEY_NAMES: Record<ProviderId, RegExp> = {
+  deepseek: /^DEEPSEEK/,
+  gemini: /^GEMINI/,
+  claude: /^ANTHROPIC/,
+};
+
+/** 从钥匙表里找出 `名字` | `值` 这样的行。 */
+function parseKeyTable(text: string): { name: string; value: string }[] {
+  const out: { name: string; value: string }[] = [];
+  const re = /`([A-Z][A-Z0-9_]+)`[^|`]*\|\s*`([^`\s]{16,})`/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push({ name: m[1], value: m[2] });
+  return out;
+}
+
 export function SeatConfigPanel() {
   const [open, setOpen] = useState(false);
   const [cfg, setCfg] = useState<SeatConfig>(DEFAULT_SEAT_CONFIG);
@@ -79,6 +96,36 @@ export function SeatConfigPanel() {
   };
   const setProv = (id: ProviderId, patch: Partial<SeatConfig[ProviderId]>) =>
     update({ ...cfg, [id]: { ...cfg[id], ...patch } });
+
+  const importKeys = async () => {
+    setStatus((st) => ({ ...st, imp: "读取中…" }));
+    try {
+      const rows = parseKeyTable(await readRepoFile(KEY_REPO, KEY_FILE));
+      let next = { ...cfg };
+      const notes: string[] = [];
+      for (const id of IDS) {
+        // 同一家有几把就从最新的一把试起，哪把能通用哪把
+        const cands = rows.filter((r) => KEY_NAMES[id].test(r.name)).reverse();
+        let ok = false;
+        for (const c of cands) {
+          const trial = { ...next, [id]: { ...next[id], key: c.value, enabled: true } };
+          const r = await testProvider(id, trial);
+          if (r.startsWith("通了")) {
+            next = trial;
+            ok = true;
+            setStatus((st) => ({ ...st, [id]: `${c.name}：${r}` }));
+            break;
+          }
+          setStatus((st) => ({ ...st, [id]: `${c.name}：${r}` }));
+        }
+        notes.push(`${PROVIDER_META[id].label}${ok ? "✓" : cands.length ? "✗" : "（表里没有）"}`);
+      }
+      update(next);
+      setStatus((st) => ({ ...st, imp: notes.join("  ") }));
+    } catch (e) {
+      setStatus((st) => ({ ...st, imp: e instanceof Error ? e.message : String(e) }));
+    }
+  };
 
   return (
     <>
@@ -126,6 +173,18 @@ export function SeatConfigPanel() {
             <p style={{ fontSize: 13, color: "#6b5a45", margin: "6px 0 12px" }}>
               填了 key 的每一家都会上桌，座位轮流分。key 只存在这台手机的浏览器里。
             </p>
+            <div style={{ borderTop: "1px solid #e2d6bd", padding: "10px 0" }}>
+              <b>省事的办法</b>
+              <p style={{ fontSize: 12, color: "#6b5a45", margin: "4px 0" }}>
+                先在最下面贴好 GitHub token，再点这个：直接从你的私有仓库读钥匙表，自动填好并逐个测试。
+              </p>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button type="button" style={btn} onClick={importKeys}>
+                  从仓库读钥匙
+                </button>
+                <span style={{ fontSize: 12 }}>{status.imp ?? ""}</span>
+              </div>
+            </div>
             {IDS.map((id) => (
               <div key={id} style={{ borderTop: "1px solid #e2d6bd", padding: "10px 0" }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>

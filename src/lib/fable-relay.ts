@@ -104,3 +104,12 @@ export async function mirrorState(body: string): Promise<void> {
   const { repo } = getSeatConfig().fable;
   await putRequest(repo.trim(), "_state", body);
 }
+
+/** 用同一个 token 读私有仓库里的一个文本文件（只在本机浏览器里读，不上传到别处）。 */
+export async function readRepoFile(repo: string, path: string): Promise<string> {
+  const res = await gh(`/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`);
+  if (!res.ok) throw new Error(`读不到（${res.status}）`);
+  const file = (await res.json()) as { content?: string };
+  if (!file.content) throw new Error("文件是空的");
+  return b64decode(file.content);
+}
