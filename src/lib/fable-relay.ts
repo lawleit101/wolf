@@ -72,11 +72,11 @@ async function putRequest(repo: string, name: string, body: string): Promise<voi
   throw new Error("信箱写入失败");
 }
 
-async function askOnce(messages: LLMMessage[], name: string): Promise<string> {
+async function askOnce(messages: LLMMessage[], name: string, waitMs: number = WAIT_MS): Promise<string> {
   const { repo } = getSeatConfig().fable;
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   await putRequest(repo.trim(), name, JSON.stringify({ id, seat: name, ts: Date.now(), messages }));
-  const deadline = Date.now() + WAIT_MS;
+  const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, POLL_MS));
     try {
@@ -90,14 +90,20 @@ async function askOnce(messages: LLMMessage[], name: string): Promise<string> {
       /* keep polling */
     }
   }
-  absent.add(name);
   throw new Error(`${name} 超时`);
 }
 
 /** 每个信箱座位一次只问一件事，按顺序排队。 */
 export function askFable(messages: LLMMessage[], name: string): Promise<string> {
   if (absent.has(name)) return Promise.reject(new Error(`${name} 这局不在，直接代打`));
-  const run = (chains[name] ?? Promise.resolve()).then(() => askOnce(messages, name));
+  const run = (chains[name] ?? Promise.resolve()).then(async () => {
+    try {
+      return await askOnce(messages, name);
+    } catch (err) {
+      absent.add(name);
+      throw err;
+    }
+  });
   chains[name] = run.catch(() => undefined);
   return run;
 }
@@ -123,4 +129,31 @@ export async function readRepoFile(repo: string, path: string): Promise<string> 
   const file = (await res.json()) as { content?: string };
   if (!file.content) throw new Error("文件是空的");
   return b64decode(file.content);
+}
+
+/** 开局前点名：给每个信箱座位发一封"点名"信，看谁在 2 分钟内应答。 */
+export async function rollCall(
+  names: string[],
+  onUpdate: (name: string, ok: boolean) => void
+): Promise<void> {
+  await Promise.all(
+    names.map(async (name) => {
+      try {
+        await askOnce(
+          [
+            {
+              role: "user",
+              content:
+                "【点名】这不是游戏内的一步。你是座位「" + name + "」。收到请只回复一个字：到",
+            },
+          ],
+          name,
+          120000
+        );
+        onUpdate(name, true);
+      } catch {
+        onUpdate(name, false);
+      }
+    })
+  );
 }

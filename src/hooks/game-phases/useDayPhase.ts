@@ -274,7 +274,9 @@ export function useDayPhase(
     setDialogue(player.displayName, t("dayPhase.organizing"), true);
 
     // 60秒超时机制：避免卡死在"正在组织语言"状态
-    const ORGANIZING_TIMEOUT_MS = 60000;
+    // 信箱座位（聊天里的 AI 本人）要读信、思考、推送，给足时间；API 座位仍是 60 秒
+    const isMailSeat = (player.agentProfile?.modelRef?.model ?? "").startsWith("mail:");
+    const ORGANIZING_TIMEOUT_MS = isMailSeat ? 270000 : 60000;
     const timeoutPromise = new Promise<"timeout">((resolve) => {
       setTimeout(() => {
         if (!hasReceivedFirstSegment) {

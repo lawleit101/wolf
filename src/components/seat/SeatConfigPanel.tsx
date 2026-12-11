@@ -5,11 +5,12 @@ import {
   DEFAULT_SEAT_CONFIG,
   PROVIDER_META,
   getSeatConfig,
+  mailSeatNames,
   saveSeatConfig,
   type ProviderId,
   type SeatConfig,
 } from "@/lib/seat-config";
-import { readRepoFile, testFableMailbox } from "@/lib/fable-relay";
+import { readRepoFile, rollCall, testFableMailbox } from "@/lib/fable-relay";
 
 const IDS: ProviderId[] = ["deepseek", "gemini", "claude"];
 
@@ -85,6 +86,20 @@ export function SeatConfigPanel() {
   const [open, setOpen] = useState(false);
   const [cfg, setCfg] = useState<SeatConfig>(DEFAULT_SEAT_CONFIG);
   const [status, setStatus] = useState<Record<string, string>>({});
+  const [roll, setRoll] = useState<Record<string, string>>({});
+  const [rolling, setRolling] = useState(false);
+
+  const doRollCall = async () => {
+    const names = mailSeatNames(getSeatConfig());
+    if (names.length === 0) {
+      setStatus((st) => ({ ...st, fable: "先贴令牌、打勾、写名字" }));
+      return;
+    }
+    setRolling(true);
+    setRoll(Object.fromEntries(names.map((n) => [n, "等待中…"])));
+    await rollCall(names, (name, ok) => setRoll((r) => ({ ...r, [name]: ok ? "到 ✓" : "没应答 ✗" })));
+    setRolling(false);
+  };
 
   useEffect(() => {
     setCfg(getSeatConfig());
@@ -275,6 +290,18 @@ export function SeatConfigPanel() {
                   测试信箱
                 </button>
                 <span style={{ fontSize: 12 }}>{status.fable ?? ""}</span>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <button type="button" style={btn} disabled={rolling} onClick={doRollCall}>
+                  {rolling ? "点名中（最多 2 分钟）…" : "开局前点名"}
+                </button>
+                <div style={{ fontSize: 13, marginTop: 6, lineHeight: 1.8 }}>
+                  {Object.entries(roll).map(([n, v]) => (
+                    <div key={n}>
+                      {n}：{v}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
