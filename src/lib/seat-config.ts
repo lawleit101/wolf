@@ -37,7 +37,7 @@ export const PROVIDER_META: Record<ProviderId, { label: string; url: string; key
 const STORAGE_KEY = "wolf_seat_config_v1";
 
 export const DEFAULT_SEAT_CONFIG: SeatConfig = {
-  deepseek: { enabled: true, key: "", model: "deepseek-v4-pro" },
+  deepseek: { enabled: true, key: "", model: "deepseek-flash" },
   gemini: { enabled: true, key: "", model: "gemini-4-hydrogen,gemini-4-neon" },
   claude: { enabled: true, key: "", model: "claude-sonnet-5-5" },
   fable: { enabled: false, token: "", repo: "lawleit101/wolf", names: "Fable" },
@@ -50,7 +50,8 @@ export function getSeatConfig(): SeatConfig {
     if (!raw) return DEFAULT_SEAT_CONFIG;
     const p = JSON.parse(raw) as Partial<SeatConfig>;
     // 早先的默认模型名换成现在的默认（自己改过的不动）
-    if (p.deepseek?.model === "deepseek-flash") p.deepseek.model = DEFAULT_SEAT_CONFIG.deepseek.model;
+    // DeepSeek 先用回早上验证过的快模型；强模型等单独测通了再换
+    if (p.deepseek?.model === "deepseek-v4-pro") p.deepseek.model = DEFAULT_SEAT_CONFIG.deepseek.model;
     if (p.gemini?.model === "gemini-3.7-flash") p.gemini.model = DEFAULT_SEAT_CONFIG.gemini.model;
     return {
       deepseek: { ...DEFAULT_SEAT_CONFIG.deepseek, ...(p.deepseek ?? {}) },
