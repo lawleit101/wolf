@@ -534,7 +534,9 @@ export function useBadgePhase(
           ...currentState,
           badge: {
             ...currentState.badge,
-            votes: { ...latestState.badge.votes, [aiPlayer.playerId]: targetSeat },
+            // 票是同时回来的，循环转得很快，latestState 可能还没刷新：
+            // 必须把本轮已经记下的票（currentState）也并进去，否则前面的票会被盖掉
+            votes: { ...latestState.badge.votes, ...currentState.badge.votes, [aiPlayer.playerId]: targetSeat },
           },
         };
         setGameState(currentState);

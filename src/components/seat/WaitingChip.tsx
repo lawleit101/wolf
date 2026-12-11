@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAtomValue } from "jotai";
 import { gameStateAtom } from "@/store/game-machine";
-import { waitingSeats } from "@/lib/fable-relay";
+import { githubLimited, waitingSeats } from "@/lib/fable-relay";
 
 /** 屏幕顶上的小提示：现在在等哪位朋友回信、等了多久。夜里默认不显示名字，点一下才显示。 */
 export function WaitingChip() {
@@ -11,10 +11,12 @@ export function WaitingChip() {
   const [list, setList] = useState<{ name: string; since: number }[]>([]);
   const [now, setNow] = useState(0);
   const [reveal, setReveal] = useState(false);
+  const [limited, setLimited] = useState(false);
 
   useEffect(() => {
     const t = window.setInterval(() => {
       setList(waitingSeats());
+      setLimited(githubLimited());
       setNow(Date.now());
     }, 1000);
     return () => window.clearInterval(t);
@@ -24,7 +26,7 @@ export function WaitingChip() {
   const night = String(state?.phase ?? "").startsWith("NIGHT");
   const longest = Math.max(...list.map((w) => Math.round((now - w.since) / 1000)), 0);
   const names = night && !reveal ? `${list.length} 位朋友` : list.map((w) => w.name).join("、");
-  const slow = longest >= 90;
+  const slow = longest >= 90 || limited;
 
   return (
     <button
@@ -49,7 +51,9 @@ export function WaitingChip() {
         textOverflow: "ellipsis",
       }}
     >
-      在等 {names} 回信 · {longest} 秒{slow ? " · 去发一句「继续」" : ""}
+      {limited
+        ? `GitHub 限流中，读不到回信 · 已等 ${longest} 秒`
+        : `在等 ${names} 回信 · ${longest} 秒${slow ? " · 去发一句「继续」" : ""}`}
     </button>
   );
 }

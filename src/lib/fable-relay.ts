@@ -35,7 +35,21 @@ function b64decode(b64: string): string {
   return new TextDecoder().decode(bytes);
 }
 
-function gh(path: string, init?: RequestInit): Promise<Response> {
+/** 最近一次被 GitHub 限流的时间（给屏幕提示用）。 */
+let limitedAt = 0;
+export function githubLimited(): boolean {
+  return Date.now() - limitedAt < 60000;
+}
+
+async function gh(path: string, init?: RequestInit): Promise<Response> {
+  const res = await ghRaw(path, init);
+  if (res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") || (res.status === 403 && res.headers.get("retry-after"))) {
+    limitedAt = Date.now();
+  }
+  return res;
+}
+
+function ghRaw(path: string, init?: RequestInit): Promise<Response> {
   const { token } = getSeatConfig().fable;
   return fetch(`${API}${path}`, {
     ...init,
@@ -94,25 +108,86 @@ function putRequest(repo: string, name: string, body: string): Promise<void> {
   return run;
 }
 
-async function askOnce(messages: LLMMessage[], name: string, waitMs: number = WAIT_MS): Promise<string> {
+/**
+ * 所有座位共用一个查信循环：每 4 秒只发一个请求，看 mail-ans 分支里哪些文件变了，
+ * 变了的才去读内容。比每个座位各查各的省十倍以上的 GitHub 额度。
+ */
+const pendingAnswers = new Map<string, { id: string; resolve: (content: string) => void }>();
+const seenAnsSha: Record<string, string> = {};
+let pollTimer: number | null = null;
+
+async function pollOnce(): Promise<void> {
+  if (pendingAnswers.size === 0) return;
   const { repo } = getSeatConfig().fable;
-  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  await putRequest(repo.trim(), name, JSON.stringify({ id, seat: name, ts: Date.now(), messages }));
-  const deadline = Date.now() + waitMs;
-  while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, POLL_MS));
+  const res = await gh(`/repos/${repo.trim()}/contents/mail?ref=${ANS_BRANCH}&t=${Date.now()}`);
+  if (!res.ok) return;
+  const list = (await res.json()) as { name?: string; sha?: string }[];
+  if (!Array.isArray(list)) return;
+  for (const [key, waiter] of [...pendingAnswers.entries()]) {
+    const file = list.find((f) => (f.name ?? "").toLowerCase() === `ans-${key}.json`);
+    if (!file?.name || !file.sha) continue;
+    if (seenAnsSha[`${key}:${waiter.id}`] === file.sha) continue;
+    seenAnsSha[`${key}:${waiter.id}`] = file.sha;
+    const fres = await gh(
+      `/repos/${repo.trim()}/contents/mail/${encodeURIComponent(file.name)}?ref=${ANS_BRANCH}&t=${Date.now()}`
+    );
+    if (!fres.ok) {
+      delete seenAnsSha[`${key}:${waiter.id}`];
+      continue;
+    }
     try {
-      const res = await gh(`/repos/${repo.trim()}/contents/mail/ans-${fileKey(name)}.json?ref=${ANS_BRANCH}&t=${Date.now()}`);
-      if (!res.ok) continue;
-      const file = (await res.json()) as { content?: string };
-      if (!file.content) continue;
-      const ans = JSON.parse(b64decode(file.content)) as { id?: string; content?: string };
-      if (ans.id === id && typeof ans.content === "string") return ans.content;
+      const body = (await fres.json()) as { content?: string };
+      const ans = JSON.parse(b64decode(body.content ?? "")) as { id?: string; content?: string };
+      if (ans.id === waiter.id && typeof ans.content === "string") {
+        pendingAnswers.delete(key);
+        waiter.resolve(ans.content);
+      }
     } catch {
-      /* keep polling */
+      /* 文件还没写完整，下一轮再看 */
     }
   }
-  throw new Error(`${name} 超时`);
+}
+
+function ensurePolling(): void {
+  if (pollTimer !== null || typeof window === "undefined") return;
+  let running = false;
+  pollTimer = window.setInterval(async () => {
+    if (running) return;
+    if (pendingAnswers.size === 0) {
+      if (pollTimer !== null) window.clearInterval(pollTimer);
+      pollTimer = null;
+      return;
+    }
+    running = true;
+    try {
+      await pollOnce();
+    } catch {
+      /* keep polling */
+    } finally {
+      running = false;
+    }
+  }, 4000);
+}
+
+async function askOnce(messages: LLMMessage[], name: string, waitMs: number = WAIT_MS): Promise<string> {
+  const { repo } = getSeatConfig().fable;
+  const key = fileKey(name);
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  await putRequest(repo.trim(), name, JSON.stringify({ id, seat: name, ts: Date.now(), messages }));
+  return new Promise<string>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      if (pendingAnswers.get(key)?.id === id) pendingAnswers.delete(key);
+      reject(new Error(`${name} 超时`));
+    }, waitMs);
+    pendingAnswers.set(key, {
+      id,
+      resolve: (content) => {
+        window.clearTimeout(timer);
+        resolve(content);
+      },
+    });
+    ensurePolling();
+  });
 }
 
 /** 每个信箱座位一次只问一件事，按顺序排队。 */

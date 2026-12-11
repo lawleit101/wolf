@@ -6,7 +6,7 @@ import { gameStateAtom } from "@/store/game-machine";
 import { fableReady } from "@/lib/seat-config";
 import { mirrorState } from "@/lib/fable-relay";
 
-/** 填了信箱 token 时，每隔十几秒把对局记录同步一份出去（复盘用）。不显示任何东西。 */
+/** 填了信箱 token 时，每隔一分钟把对局记录同步一份出去（复盘用）。不显示任何东西。 */
 export function StateMirror() {
   const state = useAtomValue(gameStateAtom);
   const latest = useRef(state);
@@ -52,7 +52,7 @@ export function StateMirror() {
       } finally {
         busy.current = false;
       }
-    }, 15000);
+    }, 60000);
     return () => window.clearInterval(timer);
   }, []);
 
