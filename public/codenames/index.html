@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="dark"><title>机密代号</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1521;--panel:#182434;--line:#35455a;--muted:#aab9ca;--gold:#f2c36b;--red:#a73246;--blue:#216596;--neutral:#70604a;--bomb:#282632}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#24364b 0,var(--bg) 55%);color:#f3f5f8;font:16px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100dvh}
+main{max-width:860px;margin:auto;padding:20px 12px 50px}header{padding:12px 4px 18px;border-bottom:1px solid var(--line);margin-bottom:20px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:.22em;font-weight:700}h1{font-size:clamp(29px,7vw,44px);margin:4px 0 2px;letter-spacing:.12em}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0 0 7px}p{margin:6px 0 12px;color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 7px 26px #0002}
+label{display:block;color:#dce5ee;font-weight:600;margin:12px 0 6px;font-size:14px}input,select,button{font:inherit}input,select{width:100%;border:1px solid #516176;border-radius:9px;background:#101b29;color:#fff;padding:11px 12px;min-height:46px}input:disabled{opacity:.6}button{border:1px solid #536780;background:#2c4059;color:#fff;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:650;min-height:44px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button:disabled{cursor:default}button.primary{background:var(--gold);color:#1b2028;border-color:var(--gold)}button.secondary{background:transparent}button.danger{border-color:#9e5260;background:#552735}button.wide{width:100%;margin-top:15px}.seat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.fine{font-size:12px;color:var(--muted);line-height:1.55}.error{color:#ffc0a9;min-height:1.2em;white-space:pre-wrap}.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.score>div{padding:10px 14px;border-radius:11px;font-weight:650;display:flex;justify-content:space-between;align-items:center}.score strong{font-size:24px;font-variant-numeric:tabular-nums}.score .red{background:var(--red)}.score .blue{background:var(--blue)}
+.topline,.row{display:flex;justify-content:space-between;gap:9px;align-items:center;flex-wrap:wrap}.turn{font-size:20px;font-weight:750}.timer{font-size:21px;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:750}.cluebox{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:10px;background:#0e1926;margin-top:12px}.clue{font-size:24px;color:var(--gold);font-weight:800;white-space:pre-wrap}.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}.tile{min-width:0;min-height:66px;padding:5px 1px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:clamp(12px,3.5vw,20px);line-height:1.25;overflow-wrap:anywhere;border-radius:8px;position:relative;box-shadow:0 3px 0 #0003;border:1px solid #ffffff24;text-align:center}.tile small{font-size:10px;opacity:.95;font-weight:600;line-height:1.1;margin-top:4px}.tile.unknown{background:#eee1c6;color:#27251f}.tile.red{background:var(--red)}.tile.blue{background:var(--blue)}.tile.neutral{background:var(--neutral)}.tile.bomb{background:var(--bomb);border-color:#b3a5bc}.tile.flipped{box-shadow:inset 0 0 0 2px #ffffff50;opacity:.8}.tile:not(:disabled):active{transform:translateY(2px)}.board-note{font-size:12px;color:var(--muted);margin:0 0 5px}.controls{display:flex;gap:8px;margin-top:10px}.controls input{min-width:0;flex:1}.controls button{flex-shrink:0}.notice{color:#ffc599;white-space:pre-wrap;min-height:1.4em;font-size:14px}.result{border:1px solid var(--gold);background:#302b23;color:var(--gold)}.log{padding-left:24px;color:#d9e1eb;font-size:13px;margin:0;max-height:340px;overflow:auto}.log li{padding:4px 0;border-bottom:1px solid #ffffff0d}.test-result{white-space:pre-wrap;font-size:12px;color:#c4d3e1;margin:10px 0 0}details summary{cursor:pointer;color:#dce5ee;font-size:14px}footer{color:var(--muted);font-size:12px;text-align:center;margin-top:22px}a{color:var(--gold)}[hidden]{display:none!important}
+@media(max-width:410px){main{padding:13px 8px 40px}.panel{padding:12px}.board{gap:4px}.tile{min-height:59px;font-size:13px}.tile small{font-size:9px}.controls{gap:5px}.controls button{padding:9px 10px}.seat-grid{gap:0 8px}.clue{font-size:21px}}
+</style></head><body><main>
+<header><div class="eyebrow">CODENAMES / SIGNAL ROOM</div><h1>机密代号</h1><p>两队 · 四座位 · 二十五个秘密词</p></header>
+<section id="setup">
+<div class="panel"><h2>配置座位</h2><p>你在手机上操作一个座位，其余三个由 Wolf 信箱座位回信。无需额外安装客户端。</p>
+<label for="human">你要担任</label><select id="human"><option value="rg">红队 · 猜词者</option><option value="rc">红队 · 队长</option><option value="bg">蓝队 · 猜词者</option><option value="bc">蓝队 · 队长</option></select>
+<div class="seat-grid"><div><label for="seat-rc">🔴 红队队长</label><input id="seat-rc" autocomplete="off" spellcheck="false"></div><div><label for="seat-rg">🔴 红队猜词者</label><input id="seat-rg" autocomplete="off" spellcheck="false"></div><div><label for="seat-bc">🔵 蓝队队长</label><input id="seat-bc" autocomplete="off" spellcheck="false"></div><div><label for="seat-bg">🔵 蓝队猜词者</label><input id="seat-bg" autocomplete="off" spellcheck="false"></div></div>
+<p class="fine">填写脚本正在等待的原座位名，不会偷偷添加前缀。请使用三个独立名字，且不要与正在进行的 Wolf 对局复用同名信箱。</p>
+<label for="token">Wolf GitHub Token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="与 Wolf 相同的 GitHub Token"><p id="token-note" class="fine">若本机已在 Wolf 中配置 Token，会自动读取。Token 只向 GitHub API 发送，本站不另行保存。</p>
+<p id="setup-error" class="error" role="alert"></p><button id="start" class="primary wide">开始新游戏</button></div>
+<div class="panel"><h3>游戏规则</h3><p class="fine">随机先手，先手 9 词、后手 8 词、中立 7 词、炸弹 1 词。队长提示一个非桌面词及数字 1–9；猜词者每次猜一个未翻词，最多数字 + 1 次，也可停。猜中中立或对面立即换边，猜中炸弹立即输。翻齐本队词即胜。每一步限时 4 分钟，到时暂停，可手动重试原座位。</p><p class="fine">信箱是公开的，猜词信不含未翻底牌；遵守座位规则，不查看其他信件。对局存在本页内存，刷新/关闭会丢失当前进度。结束后可下载整局记录。</p>
+<details><summary>无需叫人：运行自测</summary><button id="selftest" class="secondary wide">运行三局假座位测试</button><pre id="test-result" class="test-result" aria-live="polite"></pre></details></div>
+</section>
+<section id="game" hidden>
+<div class="score"><div class="red"><span>红队剩余</span><strong id="red-left">—</strong></div><div class="blue"><span>蓝队剩余</span><strong id="blue-left">—</strong></div></div>
+<div class="panel"><div class="topline"><div><div class="fine" id="first"></div><div class="turn" id="who"></div><div class="fine" id="phase" aria-live="polite"></div></div><div class="timer" id="timer" aria-label="剩余时间"></div></div><div class="cluebox"><div><div class="fine">当轮提示</div><div id="clue" class="clue">—</div></div><span id="quota" class="fine"></span></div></div>
+<div class="panel"><div id="view-note" class="board-note"></div><div id="board" class="board" aria-label="二十五词棋盘"></div><div id="input-area" hidden><form id="reply-form" class="controls"><input id="reply" autocomplete="off" enterkeyhint="send" maxlength="100" aria-label="你的回答"><button type="submit" class="primary">提交</button><button type="button" id="stop" class="secondary">停</button></form></div><p class="notice" id="notice" role="alert"></p><button id="retry" class="primary wide" hidden>重试同一座位</button></div>
+<div id="result" class="panel result" hidden><h2 id="result-title"></h2><div id="result-reason"></div></div>
+<div class="panel"><h3>行动记录</h3><ol id="log" class="log"></ol><button class="primary wide" id="export" hidden>下载整局记录</button></div>
+<button id="reset" class="secondary wide">返回座位设置 / 开新局</button>
+</section><footer>Wolf 信箱协议 · 独立网页 · <a href="../">返回 Wolf</a></footer>
+</main><script>
+const E=(function makeGame(){
+  const WORDS=("苹果 香蕉 西瓜 葡萄 草莓 橘子 桃子 菠萝 柠檬 樱桃 椰子 梨子 芒果 蓝莓 番茄 土豆 白菜 萝卜 黄瓜 南瓜 玉米 茄子 洋葱 辣椒 米饭 面条 包子 饺子 面包 蛋糕 牛奶 豆浆 咖啡 茶叶 蜂蜜 巧克力 饼干 火锅 烧烤 冰淇淋 太阳 月亮 星星 云朵 彩虹 闪电 雨伞 雪花 沙漠 森林 草原 海洋 河流 湖泊 瀑布 山峰 火山 岛屿 海滩 石头 泥土 花朵 树叶 竹子 松树 玫瑰 荷花 向日葵 仙人掌 蘑菇 狮子 老虎 大象 猴子 熊猫 兔子 狐狸 松鼠 海豚 鲸鱼 鲨鱼 企鹅 鹦鹉 麻雀 蝴蝶 蜜蜂 蚂蚁 蜘蛛 乌龟 青蛙 骆驼 斑马 长颈鹿 猫咪 小狗 老鼠 马匹 羊群 飞机 火车 汽车 自行车 轮船 地铁 公交 电梯 火箭 卫星 车站 机场 港口 铁路 桥梁 隧道 公路 路灯 红灯 教室 学校 图书馆 医院 超市 银行 邮局 公园 电影院 餐厅 厨房 卧室 客厅 阳台 窗户 房门 楼梯 钥匙 镜子 台灯 沙发 桌子 椅子 衣柜 冰箱 洗衣机 电视 电脑 手机 耳机 相机 手表 钟表 书包 铅笔 橡皮 尺子 纸张 书本 字典 画笔 剪刀 信封 邮票 地图 指南针 望远镜 显微镜 球鞋 帽子 围巾 手套 袜子 眼镜 裙子 衬衫 足球 篮球 排球 网球 羽毛球 跑步 游泳 跳绳 舞蹈 音乐 钢琴 吉他 鼓手 电影 小说 诗歌 故事 漫画 照片 画家 医生 老师 警察 消防员 厨师 律师 司机 记者 工程师 船长 农民 裁缝 木匠 邮递员 春天 夏天 秋天 冬天 清晨 黄昏 午夜 周末 假期 节日 礼物 蛋壳 气球 风筝 烟花 蜡烛 生日 旅行 露营 帐篷 背包 水壶 手电 筷子 勺子 盘子 杯子 毛巾 牙刷 肥皂 牙膏 梳子 雨衣 草帽 钱包 硬币 纸币 宝石 黄金 银子 钻石 珍珠 皇冠 王国 城堡 迷宫 宝箱 海盗 魔法 巨人 龙舟 鼓掌 笑脸 眼泪 梦想 影子 回声 雕像 沙漏 温度 电池 电线 插座 磁铁 齿轮 螺丝 锤子 铁锹 铃铛 风车 灯塔 冰山 牧场 菜园 稻田 稻草 蜗牛 贝壳 珊瑚 海星 章鱼 水母 海龟 燕子 孔雀 天鹅 鸽子 萤火虫 蒲公英").split(" ");
+  const label={red:"红队",blue:"蓝队",neutral:"中立",bomb:"炸弹"};
+  const roles={rc:"红队队长",rg:"红队猜词",bc:"蓝队队长",bg:"蓝队猜词"};
+  const other=t=>t==="red"?"blue":"red";
+  function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function create(rng=Math.random,id="local",clock=Date.now){
+    const first=rng()<.5?"red":"blue";
+    const colors=shuffle([...Array(9).fill(first),...Array(8).fill(other(first)),...Array(7).fill("neutral"),"bomb"],rng);
+    const board=shuffle([...new Set(WORDS)],rng).slice(0,25).map((word,i)=>({word,type:colors[i],revealed:false}));
+    const g={id,first,team:first,phase:"clue",turn:1,step:1,clue:null,guesses:0,winner:null,reason:null,board,log:[],started:clock()};
+    add(g,"start",label[first]+"先手（9 个目标），"+label[other(first)]+"后手（8 个目标）",clock);
+    return g;
+  }
+  function add(g,event,text,clock=Date.now){g.log.push({at:clock(),event,turn:g.turn,team:g.team,text});}
+  function seat(g){return (g.team==="red"?"r":"b")+(g.phase==="clue"?"c":"g");}
+  function remaining(g,t){return g.board.filter(c=>c.type===t&&!c.revealed).length;}
+  function limit(g){return g.clue?g.clue.number+1-g.guesses:0;}
+  function switchTeam(g,reason,clock){add(g,"switch",reason+"；换边",clock);g.team=other(g.team);g.phase="clue";g.turn++;g.clue=null;g.guesses=0;}
+  function finish(g,winner,reason,clock){g.winner=winner;g.reason=reason;g.phase="end";add(g,"end",label[winner]+"获胜："+reason,clock);}
+  function apply(g,raw,clock=Date.now){
+    if(g.winner)throw Error("游戏已结束");
+    if(typeof raw!=="string")throw Error("回信必须是文字");
+    const answer=raw.trim().normalize("NFC");
+    if(g.phase==="clue"){
+      const m=answer.match(/^(\p{L}+)[ \t]+([1-9])$/u);
+      if(!m)throw Error("队长只能回复一个词、一个空格和 1–9 的数字，例如：海岸 2");
+      if(g.board.some(c=>c.word===m[1]))throw Error("提示词不能是桌上的任何一个词");
+      g.clue={word:m[1],number:Number(m[2])};g.guesses=0;g.phase="guess";
+      add(g,"clue",label[g.team]+"提示："+m[1]+" "+m[2],clock);
+    }else{
+      if(answer==="停"){add(g,"stop",label[g.team]+"选择停",clock);switchTeam(g,"主动停止",clock);}
+      else {
+        const card=g.board.find(c=>c.word===answer);
+        if(!card||card.revealed)throw Error("只能回复一个尚未翻开的桌面词，或者「停」");
+        if(limit(g)<=0)throw Error("猜词次数已用完");
+        card.revealed=true;g.guesses++;
+        add(g,"guess",label[g.team]+"猜「"+card.word+"」→ "+label[card.type],clock);
+        if(card.type==="bomb")finish(g,other(g.team),label[g.team]+"猜中炸弹",clock);
+        else if((card.type==="red"||card.type==="blue")&&remaining(g,card.type)===0)finish(g,card.type,"全部目标词已翻开",clock);
+        else if(card.type!==g.team)switchTeam(g,card.type==="neutral"?"猜中中立词":"猜中对方词",clock);
+        else if(limit(g)===0)switchTeam(g,"已用完提示数字 + 1 次猜词机会",clock);
+      }
+    }
+    g.step++;
+  }
+  function view(g){
+    const captain=g.phase==="clue";
+    return {角色:roles[seat(g)],队伍:label[g.team],回合:g.turn,棋盘:g.board.map(c=>{
+      const p={词:c.word,已翻:c.revealed};
+      if(captain||c.revealed)p.归属=label[c.type];
+      return p;
+    }),...(captain?{本队剩余目标:remaining(g,g.team)}:{本轮提示:g.clue.word+" "+g.clue.number,剩余猜词次数:limit(g)})};
+  }
+  function request(g,id,ts){
+    const captain=g.phase==="clue";
+    const instruction=captain?
+      "你是《机密代号》队长。你的信里有完整底牌。只回复一个词和一个数字（1–9），用空格隔开，例如：海岸 2。提示词不得与桌上任意词相同，不要解释，不要列目标词。根据未翻开的本队词联想，避开对方、中立和炸弹。":
+      "你是《机密代号》猜词者。只根据本信公开棋盘与本轮提示猜词，不得查看任何其他座位的信件或底牌。只回复一个尚未翻开的桌面词，或者「停」。不要解释，不要输出标点或多个词。";
+    return {id,ts,messages:[{role:"system",content:instruction},{role:"user",content:JSON.stringify(view(g))}]};
+  }
+  function seatName(s){return s.replace(/[A-Z]/g,c=>c.toLowerCase());}
+  function path(kind,name){return "mail/"+kind+"-"+seatName(name)+".json";}
+  async function exchange(io,name,req,deadline,now,sleep,active=()=>true){
+    const check=()=>{if(!active())throw Error("已取消");if(now()>=deadline)throw Error("等待超过 4 分钟");};
+    const p=path("req",name);
+    let sent=false;
+    for(let i=0;i<4;i++){
+      check();const current=await io.read("mail-req",p,deadline);check();
+      try{await io.write("mail-req",p,req,current?current.sha:null,deadline);sent=true;break;}
+      catch(e){if(e.status!==409&&e.status!==422)throw e;if(i===3)throw e;await sleep(Math.min(700,Math.max(0,deadline-now())));}
+    }
+    if(!sent)throw Error("写入信箱失败");
+    while(true){
+      check();const ans=await io.read("mail-ans",path("ans",name),deadline);check();
+      if(ans&&ans.data&&ans.data.id===req.id){
+        if(typeof ans.data.content!=="string")throw Error("回信 content 格式错误");
+        return ans.data.content;
+      }
+      await sleep(Math.min(3000,Math.max(0,deadline-now())));
+    }
+  }
+  function record(g,seats,human){
+    return ["《机密代号》完整记录","局号："+g.id,"先手："+label[g.first],"结果："+(g.winner?label[g.winner]+"获胜｜"+g.reason:"未结束"),
+      ...Object.entries(roles).map(([k,v])=>v+"："+seats[k]+(k===human?"（手机玩家）":"（信箱）")),
+      "", "对局过程", ...g.log.map((l,i)=>(i+1)+". "+new Date(l.at).toLocaleString("zh-CN")+"｜第 "+l.turn+" 轮｜"+l.text),
+      "", "最终底牌（* 已翻）",...Array.from({length:5},(_,r)=>g.board.slice(r*5,r*5+5).map(c=>c.word+"["+label[c.type]+"]"+(c.revealed?"*":"")).join("　"))].join("\n");
+  }
+  return {label,roles,other,create,add,seat,remaining,limit,apply,view,request,seatName,path,exchange,record};
+})();
+const selfTest=async function selfTest(E){
+  const assert=(v,m)=>{if(!v)throw Error("自测失败："+m);};
+  const rejects=(fn,msg)=>{let ok=false;try{fn();}catch{ok=true;}assert(ok,msg);};
+  const reports=[];
+  const seeds=[123456789,987654321,4107249012];
+  for(let k=0;k<3;k++){
+    let seed=seeds[k],t=1700000000000+k*1000000,serial=0,checks=0;
+    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    const g=E.create(rand,"test-"+(k+1),()=>t);
+    const first=g.first,second=E.other(first);
+    assert(g.board.length===25&&new Set(g.board.map(x=>x.word)).size===25,"25 个不同词");
+    for(const [type,n] of [[first,9],[second,8],["neutral",7],["bomb",1]])assert(g.board.filter(c=>c.type===type).length===n,"底牌数量");
+    const seats={rc:"fake-RC",rg:"fake-RG",bc:"fake-BC",bg:"fake-BG"};
+    const store=new Map();let posted=null,expected="",poll=0,stale=0;
+    const sleep=async ms=>{t+=ms;};
+    const io={
+      async read(branch,p){
+        const key=branch+":"+p;
+        if(branch==="mail-ans"&&posted&&p===E.path("ans",posted.name)){
+          poll++;
+          if(poll===1){stale++;return {sha:"stale",data:{id:"old-game",content:"无效旧回信"}};}
+          if(poll===2)return null;
+          return {sha:"answer",data:{id:posted.req.id,content:expected}};
+        }
+        return store.get(key)||null;
+      },
+      async write(branch,p,req,sha){
+        assert(branch==="mail-req","请求分支");
+        assert(p===E.path("req",seats[E.seat(g)]),"原脚本文件路径");
+        const old=store.get(branch+":"+p);
+        assert((old?old.sha:null)===sha,"文件 SHA 匹配");
+        assert(typeof req.id==="string"&&typeof req.ts==="number"&&req.messages.length===2,"Wolf 请求格式");
+        const data=JSON.parse(req.messages[1].content);
+        assert(data.棋盘.length===25,"完整公开词表");
+        for(let i=0;i<25;i++){
+          const c=g.board[i],v=data.棋盘[i];
+          assert(v.词===c.word&&v.已翻===c.revealed,"棋盘正确");
+          if(g.phase==="guess"&&!c.revealed)assert(!("归属" in v),"猜词者未翻底牌泄露");
+          else assert(v.归属===E.label[c.type],"底牌或已翻颜色正确");
+        }
+        if(g.phase==="guess"){assert(data.本轮提示===g.clue.word+" "+g.clue.number,"提示正确");assert(!("本队剩余目标" in data),"猜词提示不含队长额外信息");}
+        store.set(branch+":"+p,{sha:"sha-"+serial,data:req});
+        posted={req,name:seats[E.seat(g)]};poll=0;
+      }
+    };
+    async function step(answer){
+      expected=answer;const req=E.request(g,"test-"+k+"-"+(++serial),t);
+      const received=await E.exchange(io,seats[E.seat(g)],req,t+240000,()=>t,sleep);
+      assert(received===answer,"仅匹配 ID 的回信被采用");E.apply(g,received,()=>t);checks++;
+    }
+    const word=type=>g.board.find(c=>c.type===type&&!c.revealed).word;
+    const clue=n=>step("联想 "+n);
+    rejects(()=>E.apply(g,g.board[0].word+" 1"),"桌面词作提示");
+    rejects(()=>E.apply(g,"多 个 2"),"多词提示");
+    rejects(()=>E.apply(g,"提示 0"),"无效数字");
+    if(k===0){
+      await clue(1);rejects(()=>E.apply(g,"乱猜"),"非桌面词");
+      await step(word(first));rejects(()=>E.apply(g,g.board.find(c=>c.revealed).word),"重复翻牌");
+      await step(word(first));assert(g.team===second&&g.phase==="clue","数字+1次数换边");
+      await clue(1);await step(word("neutral"));assert(g.team===first,"中立换边");
+      await clue(1);await step(word(second));assert(g.team===second,"对方词换边");
+      await clue(1);await step("停");assert(g.team===first,"主动停止换边");
+      await clue(E.remaining(g,first));while(!g.winner)await step(word(first));
+      assert(g.winner===first,"先手翻完获胜");
+    }else if(k===1){
+      await clue(1);await step("停");await clue(8);
+      for(let i=0;i<7;i++)await step(word(second));
+      await step("停");await clue(1);await step(word(second));
+      assert(g.winner===second,"翻到对手最后一张，对方获胜");
+    }else{
+      await clue(1);await step(word("bomb"));assert(g.winner===second,"炸弹立即输");
+    }
+    assert(g.phase==="end"&&g.log.at(-1).event==="end","结算与记录");
+    assert(E.record(g,seats,"rc").includes("最终底牌"),"完整记录");
+    assert(stale===checks,"每步过期 ID 被忽略");
+    reports.push("第 "+(k+1)+" 局："+checks+" 步，"+E.label[g.winner]+"获胜（"+g.reason+"），通过");
+  }
+  let t=0,writes=0,timeout=false;const noAnswer={async read(){return null;},async write(){writes++;}};
+  try{await E.exchange(noAnswer,"fake-timeout",{id:"timeout",ts:0,messages:[]},240000,()=>t,async ms=>{t+=ms;});}catch(e){timeout=e.message==="等待超过 4 分钟";}
+  assert(timeout&&t===240000&&writes===1,"4 分钟到时只提醒，不代打");
+  let now=0,late=false;
+  try{await E.exchange({async read(b){if(b==="mail-ans"){now=240001;return {data:{id:"late",content:"苹果"}};}return null;},async write(){}},
+    "fake-late",{id:"late",ts:0,messages:[]},240000,()=>now,async ms=>{now+=ms;});}catch(e){late=e.message==="等待超过 4 分钟";}
+  assert(late,"超时后的匹配回信也不接受");
+  reports.push("额外测试：非法提示、重复猜词、过期回信、4 分钟超时与迟到回信均通过。");
+  return reports;
+};
+(function browserMain(E,selfTest){
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const repo="lawleit101/wolf",sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  let g=null,seats={},human="rg",token="",stage="setup",deadline=0,epoch=0,attempt=0,notice="",io=null;
+  const safeName=/^[\p{L}\p{N}_-]{1,48}$/u;
+  const fmt=ms=>Math.floor(Math.max(0,ms)/60000)+":"+String(Math.ceil(Math.max(0,ms)/1000)%60).padStart(2,"0");
+  const clock=()=>Date.now();
+  function uuid(){return typeof crypto.randomUUID==="function"?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");}
+  function encode(s){const bytes=new TextEncoder().encode(s);let b="";for(const x of bytes)b+=String.fromCharCode(x);return btoa(b);}
+  function decode(s){return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));}
+  function github(key){
+    async function api(path,options={},until){
+      const left=until-clock();if(left<=0)throw Error("等待超过 4 分钟");
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.min(18000,left));
+      try{
+        return await fetch("https://api.github.com/repos/"+repo+path,{...options,cache:"no-store",signal:controller.signal,headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+key,"X-GitHub-Api-Version":"2022-11-28",...(options.body?{"Content-Type":"application/json"}:{})}});
+      }catch(e){throw Error(clock()>=until?"等待超过 4 分钟":"GitHub 信箱连接失败，请检查网络后重试");}
+      finally{clearTimeout(timer);}
+    }
+    const url=p=>"/contents/"+p.split("/").map(encodeURIComponent).join("/");
+    function error(r){const e=Error("GitHub 信箱错误 "+r.status+(r.status===401||r.status===403?"（检查 Token 和 Contents 权限）":""));e.status=r.status;return e;}
+    return {
+      async read(branch,p,until){
+        const r=await api(url(p)+"?ref="+encodeURIComponent(branch)+"&t="+clock(),{},until);
+        if(r.status===404)return null;
+        if(!r.ok)throw error(r);
+        const j=await r.json();let data=null;
+        try{data=JSON.parse(decode(j.content));}catch{}
+        return {sha:j.sha,data};
+      },
+      async write(branch,p,req,sha,until){
+        const body={message:"codenames req",branch,content:encode(JSON.stringify(req)),...(sha?{sha}:{})};
+        const r=await api(url(p),{method:"PUT",body:JSON.stringify(body)},until);
+        if(!r.ok)throw error(r);
+      }
+    };
+  }
+  function display(id,s){$(id).textContent=s;}
+  function setupHuman(){
+    const k=$("human").value;
+    for(const id of Object.keys(E.roles)){
+      const input=$("seat-"+id);input.disabled=id===k;input.placeholder=id===k?"你（手机玩家）":"输入 AI 信箱座位名";
+    }
+  }
+  try{const c=JSON.parse(localStorage.getItem("wolf_seat_config_v1")||"null");if(c?.fable?.token){$("token").value=c.fable.token;display("token-note","已读取本机 Wolf 的 GitHub Token；只用于原信箱。");}}catch{}
+  $("human").onchange=setupHuman;setupHuman();
+  function start(){
+    if(stage!=="setup")return;
+    human=$("human").value;token=$("token").value.trim();
+    if(!token){display("setup-error","需要 Wolf 使用的 GitHub Token（可写入 mail-req 分支）。");return;}
+    seats={};const names=new Set();
+    for(const k of Object.keys(E.roles)){
+      const n=$("seat-"+k).value.trim();
+      if(k===human){seats[k]="你";continue;}
+      if(!safeName.test(n)){display("setup-error",E.roles[k]+"：请填写 1–48 个字母、汉字、数字、下划线或连字符。");return;}
+      const lower=E.seatName(n);if(names.has(lower)){display("setup-error","三个 AI 座位必须使用不同名字（不区分英文字母大小写）。");return;}
+      names.add(lower);seats[k]=n;
+    }
+    $("setup").hidden=true;$("game").hidden=false;$("token").value="";
+    io=github(token);g=E.create(Math.random,uuid(),clock);attempt=0;stage="ready";notice="";
+    begin();
+  }
+  function pause(reason){
+    if(!g||g.winner||stage==="paused"||stage==="setup")return;
+    epoch++;stage="paused";deadline=0;notice=reason+"。本局已暂停，不会调用其他模型。";
+    E.add(g,"pause",E.roles[E.seat(g)]+"："+reason,clock);render();
+    document.title="⏸ 等待处理 · 机密代号";
+    try{if(navigator.vibrate)navigator.vibrate([180,80,180]);}catch{}
+  }
+  function begin(){
+    if(!g||g.winner)return;
+    const current=++epoch,role=E.seat(g);deadline=clock()+240000;notice="";
+    $("reply").value="";
+    stage=role===human?"human":"waiting";render();
+    if(stage==="human"){$("reply").focus({preventScroll:true});return;}
+    const req=E.request(g,"codenames-"+g.id+"-"+g.step+"-"+(++attempt),clock());
+    const active=()=>epoch===current&&stage==="waiting"&&!!g&&!g.winner;
+    E.exchange(io,seats[role],req,deadline,clock,sleep,active).then(reply=>{
+      if(!active())return;
+      if(clock()>=deadline){pause("等待超过 4 分钟");return;}
+      try{E.apply(g,reply,clock);}catch(e){pause("收到格式不合规的回信："+e.message);return;}
+      next();
+    }).catch(e=>{if(active())pause(e.message);});
+  }
+  function next(){epoch++;deadline=0;if(g.winner){stage="done";notice="";render();document.title="🏆 "+E.label[g.winner]+"获胜 · 机密代号";}else begin();}
+  function submit(value){
+    if(stage!=="human"||!g)return;
+    if(clock()>=deadline){pause("你的操作超过 4 分钟");return;}
+    try{E.apply(g,value,clock);next();}catch(e){display("notice",e.message);}
+  }
+  function timer(){
+    if(stage==="waiting"||stage==="human"){
+      const left=deadline-clock();
+      if(left<=0){pause(stage==="human"?"你的操作超过 4 分钟":"等待超过 4 分钟");return;}
+      const seconds=Math.ceil(left/1000);display("timer",Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"));
+    }else display("timer",stage==="paused"?"已暂停":"—");
+  }
+  function render(){
+    if(!g)return;
+    const captain=human.endsWith("c"),done=!!g.winner,current=E.seat(g);
+    display("red-left",E.remaining(g,"red"));display("blue-left",E.remaining(g,"blue"));
+    display("first",E.label[g.first]+"先手 · 第 "+g.turn+" 轮");
+    display("who",done?E.label[g.winner]+"获胜":E.roles[current]+" · "+seats[current]);
+    display("phase",done?g.reason:stage==="paused"?"等待手动重试":stage==="human"?"轮到你了": "等待信箱回信");
+    display("clue",g.clue?g.clue.word+"  "+g.clue.number:"—");
+    display("quota",g.phase==="guess"?"还可猜 "+E.limit(g)+" 次":g.phase==="clue"?"等待队长提示":"本局结束");
+    display("view-note",done?"复盘：全部底牌已公开":captain?"你是队长 · 全部底牌可见":"你是猜词者 · 未翻格子的归属不可见");
+    const board=$("board");board.replaceChildren();
+    for(const c of g.board){
+      const shown=done||captain||c.revealed,b=document.createElement("button");
+      b.type="button";b.className="tile "+(shown?c.type:"unknown")+(c.revealed?" flipped":"");
+      const word=document.createElement("span");word.textContent=c.word;b.append(word);
+      if(shown){const small=document.createElement("small");small.textContent=(c.revealed?"✓ ":"")+E.label[c.type];b.append(small);}
+      b.disabled=!(stage==="human"&&g.phase==="guess"&&!c.revealed);
+      b.setAttribute("aria-label",c.word+(shown?"，"+E.label[c.type]:"，未翻开"));
+      b.onclick=()=>{$("reply").value=c.word;display("notice","已选「"+c.word+"」，确认后提交。");};
+      board.append(b);
+    }
+    display("notice",notice);
+    $("input-area").hidden=stage!=="human";
+    $("stop").hidden=g.phase!=="guess";
+    $("reply").placeholder=g.phase==="clue"?"例如：海岸 2":"点选格子或输入一个词";
+    $("retry").hidden=stage!=="paused";$("result").hidden=!done;
+    if(done){display("result-title","🏆 "+E.label[g.winner]+"获胜");display("result-reason",g.reason+"。本局共 "+g.turn+" 轮。");}
+    $("export").hidden=!done;
+    const list=$("log");list.replaceChildren();
+    for(const l of g.log){const item=document.createElement("li");item.textContent="第 "+l.turn+" 轮 · "+l.text;list.append(item);}
+    timer();
+  }
+  $("start").onclick=start;
+  $("reply-form").onsubmit=e=>{e.preventDefault();submit($("reply").value);};
+  $("stop").onclick=()=>submit("停");
+  $("retry").onclick=()=>{if(stage==="paused"){E.add(g,"retry","手动重试同一座位（新请求 ID）",clock);document.title="机密代号";begin();}};
+  $("reset").onclick=()=>{
+    if(!g.winner&&!confirm("放弃这一局并返回座位设置？"))return;
+    epoch++;g=null;stage="setup";deadline=0;token="";io=null;$("game").hidden=true;$("setup").hidden=false;
+    try{const c=JSON.parse(localStorage.getItem("wolf_seat_config_v1")||"null");if(c?.fable?.token)$("token").value=c.fable.token;}catch{}
+    display("setup-error","");document.title="机密代号";
+  };
+  $("export").onclick=()=>{
+    if(!g||!g.winner)return;
+    const blob=new Blob(["\uFEFF"+E.record(g,seats,human)],{type:"text/plain;charset=utf-8"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="机密代号-"+g.id+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  $("selftest").onclick=async()=>{
+    $("selftest").disabled=true;display("test-result","正在运行三局模拟测试（不连接 GitHub 信箱）……");
+    try{const results=await selfTest(E);display("test-result",results.join("\n"));}catch(e){display("test-result",e.message);}
+    finally{$("selftest").disabled=false;}
+  };
+  setInterval(timer,250);
+  document.addEventListener("visibilitychange",timer);
+  window.addEventListener("beforeunload",e=>{if(g&&!g.winner){e.preventDefault();e.returnValue="";}});
+})(E,selfTest);
+</script></body></html>
