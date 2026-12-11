@@ -2,7 +2,7 @@
  * 每个座位用哪家模型 + Fable 座位的配置。
  * 全部存在本机浏览器 localStorage，不进仓库、不经过任何服务器。
  */
-export type ProviderId = "deepseek" | "gemini" | "claude";
+export type ProviderId = "deepseek" | "gemini" | "claude" | "relay";
 
 export interface ProviderCfg {
   enabled: boolean;
@@ -21,6 +21,7 @@ export interface SeatConfig {
   deepseek: ProviderCfg;
   gemini: ProviderCfg;
   claude: ProviderCfg;
+  relay: ProviderCfg;
   fable: FableCfg;
 }
 
@@ -32,7 +33,10 @@ export const PROVIDER_META: Record<ProviderId, { label: string; url: string; key
     keyHint: "AIza...",
   },
   claude: { label: "Claude", url: "https://api.anthropic.com/v1/chat/completions", keyHint: "sk-ant-..." },
+  relay: { label: "中转站（infistar）", url: "https://infistar.cc/v1/chat/completions", keyHint: "sk-..." },
 };
+
+export const PROVIDER_IDS: ProviderId[] = ["deepseek", "gemini", "claude", "relay"];
 
 const STORAGE_KEY = "wolf_seat_config_v1";
 
@@ -40,6 +44,7 @@ export const DEFAULT_SEAT_CONFIG: SeatConfig = {
   deepseek: { enabled: true, key: "", model: "deepseek-flash" },
   gemini: { enabled: true, key: "", model: "gemini-4-hydrogen,gemini-4-neon" },
   claude: { enabled: true, key: "", model: "claude-sonnet-5-5" },
+  relay: { enabled: true, key: "", model: "claude-fable-5-2,claude-opus-5-5" },
   fable: { enabled: false, token: "", repo: "lawleit101/wolf", names: "Fable" },
 };
 
@@ -57,6 +62,7 @@ export function getSeatConfig(): SeatConfig {
       deepseek: { ...DEFAULT_SEAT_CONFIG.deepseek, ...(p.deepseek ?? {}) },
       gemini: { ...DEFAULT_SEAT_CONFIG.gemini, ...(p.gemini ?? {}) },
       claude: { ...DEFAULT_SEAT_CONFIG.claude, ...(p.claude ?? {}) },
+      relay: { ...DEFAULT_SEAT_CONFIG.relay, ...(p.relay ?? {}) },
       fable: { ...DEFAULT_SEAT_CONFIG.fable, ...(p.fable ?? {}) },
     };
   } catch {
@@ -74,7 +80,7 @@ export function saveSeatConfig(cfg: SeatConfig): void {
 }
 
 export function activeProviders(cfg: SeatConfig = getSeatConfig()): ProviderId[] {
-  return (["deepseek", "gemini", "claude"] as ProviderId[]).filter(
+  return PROVIDER_IDS.filter(
     (id) => cfg[id].enabled && cfg[id].key.trim() && modelsOf(cfg, id).length > 0
   );
 }
@@ -95,7 +101,13 @@ export function seatNickname(model: string | undefined): string | null {
   const id = model.slice(0, slash);
   const name = model.slice(slash + 1);
   if (id === "deepseek") return "DeepSeek";
-  if (id === "claude") return "Claude";
+  if (id === "claude" || id === "relay") {
+    const lower = name.toLowerCase();
+    for (const [kw, label] of [["fable", "Fable"], ["mythos", "Mythos"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"], ["gemini", "Gemini"], ["deepseek", "DeepSeek"], ["gpt", "GPT"], ["grok", "Grok"]] as const) {
+      if (lower.includes(kw)) return label;
+    }
+    return id === "claude" ? "Claude" : name.split(/[\/-]/)[0] || "中转";
+  }
   if (id === "gemini") {
     const tail = name.replace(/^gemini-[0-9.]+-?/, "").split("-")[0];
     return tail ? tail.charAt(0).toUpperCase() + tail.slice(1) : "Gemini";
@@ -179,13 +191,14 @@ const UTILITY_MODEL: Record<ProviderId, string> = {
   deepseek: "deepseek-flash",
   gemini: "gemini-4-hydrogen",
   claude: "claude-haiku-5-5",
+  relay: "",
 };
 
 /** 没指定座位模型的调用（生成人设、总结、复盘、座位模型出错时的保底）走第一家可用的。 */
 export function defaultRoute(): HttpRoute | null {
   const cfg = getSeatConfig();
   const provs = activeProviders(cfg);
-  return provs.length ? httpRoute(provs[0], cfg, UTILITY_MODEL[provs[0]]) : null;
+  return provs.length ? httpRoute(provs[0], cfg, UTILITY_MODEL[provs[0]] || undefined) : null;
 }
 
 export function resolveRoute(model: string | undefined): Route {

@@ -13,7 +13,7 @@ import {
 } from "@/lib/seat-config";
 import { readRepoFile, rollCall, testFableMailbox } from "@/lib/fable-relay";
 
-const IDS: ProviderId[] = ["deepseek", "gemini", "claude"];
+const IDS: ProviderId[] = ["deepseek", "gemini", "claude", "relay"];
 
 const box: React.CSSProperties = {
   width: "100%",
@@ -81,7 +81,24 @@ const KEY_NAMES: Record<ProviderId, RegExp> = {
   deepseek: /^DEEPSEEK/,
   gemini: /^GEMINI/,
   claude: /^ANTHROPIC/,
+  relay: /^INFISTAR/,
 };
+
+/** 问中转站它那边的模型叫什么名字（各家中转的叫法不一样）。 */
+async function listRelayModels(cfg: SeatConfig): Promise<string> {
+  try {
+    const res = await fetch(PROVIDER_META.relay.url.replace(/\/chat\/completions$/, "/models"), {
+      headers: { Authorization: `Bearer ${cfg.relay.key.trim()}` },
+    });
+    if (!res.ok) return `查不到（${res.status}）`;
+    const j = (await res.json()) as { data?: { id?: string }[] };
+    const ids = (j.data ?? []).map((m) => m.id ?? "").filter(Boolean);
+    const claude = ids.filter((m) => /claude|fable|opus|sonnet|mythos/i.test(m));
+    return (claude.length ? claude : ids).slice(0, 30).join("，") || "列表是空的";
+  } catch (e) {
+    return `连不上：${e instanceof Error ? e.message : String(e)}`;
+  }
+}
 
 /** 从钥匙表里找出 `名字` | `值` 这样的行。 */
 function parseKeyTable(text: string): { name: string; value: string }[] {
@@ -265,6 +282,22 @@ export function SeatConfigPanel() {
                   </button>
                   <span style={{ fontSize: 12, wordBreak: "break-all" }}>{status[id] ?? ""}</span>
                 </div>
+                {id === "relay" && (
+                  <div style={{ marginTop: 6 }}>
+                    <button
+                      type="button"
+                      style={{ ...btn, background: "#fff8e8", color: "#5a4127" }}
+                      onClick={async () => {
+                        setStatus((st) => ({ ...st, relayModels: "查询中…" }));
+                        const r = await listRelayModels(cfg);
+                        setStatus((st) => ({ ...st, relayModels: r }));
+                      }}
+                    >
+                      查它那边的模型名
+                    </button>
+                    <div style={{ fontSize: 12, wordBreak: "break-all", marginTop: 4 }}>{status.relayModels ?? ""}</div>
+                  </div>
+                )}
               </div>
             ))}
             <div style={{ borderTop: "1px solid #e2d6bd", padding: "10px 0" }}>
