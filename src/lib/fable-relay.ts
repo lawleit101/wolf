@@ -124,26 +124,30 @@ async function pollOnce(): Promise<void> {
   const list = (await res.json()) as { name?: string; sha?: string }[];
   if (!Array.isArray(list)) return;
   for (const [key, waiter] of [...pendingAnswers.entries()]) {
-    const file = list.find((f) => (f.name ?? "").toLowerCase() === `ans-${key}.json`);
-    if (!file?.name || !file.sha) continue;
-    if (seenAnsSha[`${key}:${waiter.id}`] === file.sha) continue;
-    seenAnsSha[`${key}:${waiter.id}`] = file.sha;
-    const fres = await gh(
-      `/repos/${repo.trim()}/contents/mail/${encodeURIComponent(file.name)}?ref=${ANS_BRANCH}&t=${Date.now()}`
-    );
-    if (!fres.ok) {
-      delete seenAnsSha[`${key}:${waiter.id}`];
-      continue;
-    }
-    try {
-      const body = (await fres.json()) as { content?: string };
-      const ans = JSON.parse(b64decode(body.content ?? "")) as { id?: string; content?: string };
-      if (ans.id === waiter.id && typeof ans.content === "string") {
-        pendingAnswers.delete(key);
-        waiter.resolve(ans.content);
+    // 同一个座位可能有大小写不同的两个回答文件（新旧脚本各写各的），每个都要看
+    const files = list.filter((f) => (f.name ?? "").toLowerCase() === `ans-${key}.json` && f.name && f.sha);
+    for (const file of files) {
+      const seenKey = `${file.name}:${waiter.id}`;
+      if (seenAnsSha[seenKey] === file.sha) continue;
+      seenAnsSha[seenKey] = file.sha as string;
+      const fres = await gh(
+        `/repos/${repo.trim()}/contents/mail/${encodeURIComponent(file.name as string)}?ref=${ANS_BRANCH}&t=${Date.now()}`
+      );
+      if (!fres.ok) {
+        delete seenAnsSha[seenKey];
+        continue;
       }
-    } catch {
-      /* 文件还没写完整，下一轮再看 */
+      try {
+        const body = (await fres.json()) as { content?: string };
+        const ans = JSON.parse(b64decode(body.content ?? "")) as { id?: string; content?: string };
+        if (ans.id === waiter.id && typeof ans.content === "string") {
+          pendingAnswers.delete(key);
+          waiter.resolve(ans.content);
+          break;
+        }
+      } catch {
+        /* 文件还没写完整，下一轮再看 */
+      }
     }
   }
 }
