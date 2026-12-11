@@ -63,6 +63,11 @@ import { useDayPhase } from "./game-phases/useDayPhase";
 import { useBadgePhase } from "./game-phases/useBadgePhase";
 import { useSpecialEvents } from "./game-phases/useSpecialEvents";
 
+/** 熟人座位和 API 座位在入场时就显示自己的名字，不显示临时生成的人名。 */
+function seatLabel(ref: ModelRef | undefined): string | null {
+  return mailSeatName(ref?.model) ?? seatNickname(ref?.model);
+}
+
 function getRandomModelRef(): ModelRef {
   const fallback = sampleModelRefs(1)[0];
   if (fallback) return fallback;
@@ -1386,7 +1391,7 @@ export function useGameLogic() {
             if (!match || pl.isHuman) return pl;
             return {
               ...pl,
-              displayName: match.character.displayName,
+              displayName: seatLabel(aiModelRefs[match.index]) ?? match.character.displayName,
               avatarSeed: match.character.avatarSeed ?? pl.avatarSeed ?? pl.playerId,
               agentProfile: {
                 modelRef: aiModelRefs[match.index] ?? getRandomModelRef(),
@@ -1426,7 +1431,7 @@ export function useGameLogic() {
                 if (pl.isHuman) return pl;
                 return {
                   ...pl,
-                  displayName: character.displayName,
+                  displayName: seatLabel(aiModelRefs[index]) ?? character.displayName,
                   avatarSeed: character.avatarSeed ?? pl.avatarSeed ?? pl.playerId,
                   agentProfile: {
                     modelRef: aiModelRefs[index] ?? getRandomModelRef(),
@@ -1452,7 +1457,7 @@ export function useGameLogic() {
                 if (pl.isHuman) return pl;
                 return {
                   ...pl,
-                  displayName: character.displayName,
+                  displayName: seatLabel(aiModelRefs[index]) ?? character.displayName,
                   avatarSeed: pl.avatarSeed ?? pl.playerId,
                   agentProfile: {
                     modelRef: genshinModelRefs![index] ?? getRandomModelRef(),
@@ -1489,7 +1494,7 @@ export function useGameLogic() {
                   if (pl.isHuman) return pl;
                   return {
                     ...pl,
-                    displayName: character.displayName,
+                    displayName: seatLabel(aiModelRefs[index]) ?? character.displayName,
                   avatarSeed: pl.avatarSeed ?? pl.playerId,
                     agentProfile: {
                       modelRef: aiModelRefs[index] ?? getRandomModelRef(),
