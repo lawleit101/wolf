@@ -93,7 +93,7 @@ export function mailSeatNames(cfg: SeatConfig = getSeatConfig()): string[] {
     .split(/[,，\s]+/)
     .map((n) => n.replace(/[^0-9A-Za-z\u4e00-\u9fa5]/g, "").slice(0, 12))
     .filter((n) => n && !seen.has(n) && seen.add(n))
-    .slice(0, 4);
+    .slice(0, 10);
 }
 
 export function mailSeatName(model: string | undefined): string | null {
