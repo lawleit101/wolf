@@ -53,6 +53,7 @@ import { gameStatsTracker } from "@/hooks/useGameStats";
 import { gameSessionTracker } from "@/lib/game-session-tracker";
 import { isCustomKeyEnabled } from "@/lib/api-keys";
 import { mailSeatName } from "@/lib/seat-config";
+import { resetAbsentSeats } from "@/lib/fable-relay";
 import { isQuotaExhaustedMessage } from "@/lib/llm";
 import { aiLogger } from "@/lib/ai-logger";
 
@@ -1514,6 +1515,8 @@ export function useGameLogic() {
         aiSeatOrder,
         preferredRole
       );
+      // 新的一局：之前超时的座位重新给机会
+      resetAbsentSeats();
       // Fable 座位：用她自己的名字上桌
       players.forEach((pl) => {
         const mailName = pl.isHuman ? null : mailSeatName(pl.agentProfile?.modelRef?.model);

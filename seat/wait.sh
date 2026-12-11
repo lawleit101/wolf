@@ -2,7 +2,7 @@
 # 用法: seat/wait.sh 名字 [最多等几秒，默认 540]
 # 盯着信箱，轮到这个座位时把这一步的提示词打印出来（第一行是 ID）。
 set -u
-NAME="$1"; MAX="${2:-540}"
+NAME="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"; MAX="${2:-540}"
 DIR="${WOLF_MAIL_DIR:-$HOME/.wolf-mail}"
 REPO="${WOLF_REPO:-https://github.com/lawleit101/wolf}"
 mkdir -p "$DIR"

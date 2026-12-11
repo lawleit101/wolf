@@ -8,7 +8,16 @@ import type { LLMMessage } from "./llm";
 const API = "https://api.github.com";
 const REQ_BRANCH = "mail-req";
 const ANS_BRANCH = "mail-ans";
-const WAIT_MS = 6 * 60 * 1000;
+const WAIT_MS = 4 * 60 * 1000;
+
+/** 信箱文件名一律小写，座位名大小写写错也能对上。 */
+const fileKey = (name: string) => name.toLowerCase();
+
+/** 这一局里超时过的座位：后面的步子不再等，直接代打。 */
+const absent = new Set<string>();
+export function resetAbsentSeats(): void {
+  absent.clear();
+}
 const POLL_MS = 3000;
 
 function b64encode(text: string): string {
@@ -46,10 +55,10 @@ const chains: Record<string, Promise<unknown>> = {};
 async function putRequest(repo: string, name: string, body: string): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (!reqSha[name]) {
-      const cur = await gh(`/repos/${repo}/contents/mail/req-${name}.json?ref=${REQ_BRANCH}`);
+      const cur = await gh(`/repos/${repo}/contents/mail/req-${fileKey(name)}.json?ref=${REQ_BRANCH}`);
       if (cur.ok) reqSha[name] = ((await cur.json()) as { sha?: string }).sha;
     }
-    const res = await gh(`/repos/${repo}/contents/mail/req-${name}.json`, {
+    const res = await gh(`/repos/${repo}/contents/mail/req-${fileKey(name)}.json`, {
       method: "PUT",
       body: JSON.stringify({ message: "req", branch: REQ_BRANCH, content: b64encode(body), ...(reqSha[name] ? { sha: reqSha[name] } : {}) }),
     });
@@ -71,7 +80,7 @@ async function askOnce(messages: LLMMessage[], name: string): Promise<string> {
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, POLL_MS));
     try {
-      const res = await gh(`/repos/${repo.trim()}/contents/mail/ans-${name}.json?ref=${ANS_BRANCH}&t=${Date.now()}`);
+      const res = await gh(`/repos/${repo.trim()}/contents/mail/ans-${fileKey(name)}.json?ref=${ANS_BRANCH}&t=${Date.now()}`);
       if (!res.ok) continue;
       const file = (await res.json()) as { content?: string };
       if (!file.content) continue;
@@ -81,11 +90,13 @@ async function askOnce(messages: LLMMessage[], name: string): Promise<string> {
       /* keep polling */
     }
   }
-  throw new Error("Fable 超时");
+  absent.add(name);
+  throw new Error(`${name} 超时`);
 }
 
 /** 每个信箱座位一次只问一件事，按顺序排队。 */
 export function askFable(messages: LLMMessage[], name: string): Promise<string> {
+  if (absent.has(name)) return Promise.reject(new Error(`${name} 这局不在，直接代打`));
   const run = (chains[name] ?? Promise.resolve()).then(() => askOnce(messages, name));
   chains[name] = run.catch(() => undefined);
   return run;
