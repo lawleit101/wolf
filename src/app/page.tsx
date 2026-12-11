@@ -1103,7 +1103,7 @@ export default function Home() {
             <WelcomeScreen
               humanName={humanName}
               setHumanName={setHumanName}
-              onStart={(options) => startGame({ ...(options ?? {}), isGenshinMode })}
+              onStart={(options) => startGame({ ...(options ?? {}), isGenshinMode, ...(typeof window !== "undefined" && window.location.hash === "#watch" ? { isSpectatorMode: true } : {}) })}
               onAbort={restartGame}
               isLoading={isLoading}
               isGenshinMode={isGenshinMode}

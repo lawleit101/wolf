@@ -58,24 +58,40 @@ export function waitingSeats(): { name: string; since: number }[] {
 }
 const chains: Record<string, Promise<unknown>> = {};
 
-async function putRequest(repo: string, name: string, body: string): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (!reqSha[name]) {
-      const cur = await gh(`/repos/${repo}/contents/mail/req-${fileKey(name)}.json?ref=${REQ_BRANCH}`);
-      if (cur.ok) reqSha[name] = ((await cur.json()) as { sha?: string }).sha;
+/** GitHub 不允许同一时刻往同一个分支写几个文件，所以所有写信都排一条队，一封一封写。 */
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+async function putRequestNow(repo: string, name: string, body: string): Promise<void> {
+  const key = fileKey(name);
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (!reqSha[key]) {
+      const cur = await gh(`/repos/${repo}/contents/mail/req-${key}.json?ref=${REQ_BRANCH}&t=${Date.now()}`);
+      if (cur.ok) reqSha[key] = ((await cur.json()) as { sha?: string }).sha;
     }
-    const res = await gh(`/repos/${repo}/contents/mail/req-${fileKey(name)}.json`, {
+    const res = await gh(`/repos/${repo}/contents/mail/req-${key}.json`, {
       method: "PUT",
-      body: JSON.stringify({ message: "req", branch: REQ_BRANCH, content: b64encode(body), ...(reqSha[name] ? { sha: reqSha[name] } : {}) }),
+      body: JSON.stringify({
+        message: "req",
+        branch: REQ_BRANCH,
+        content: b64encode(body),
+        ...(reqSha[key] ? { sha: reqSha[key] } : {}),
+      }),
     });
     if (res.ok) {
-      reqSha[name] = ((await res.json()) as { content?: { sha?: string } }).content?.sha;
+      reqSha[key] = ((await res.json()) as { content?: { sha?: string } }).content?.sha;
       return;
     }
-    reqSha[name] = undefined;
+    reqSha[key] = undefined;
     if (res.status !== 409 && res.status !== 422) throw new Error(`信箱写入失败 ${res.status}`);
+    await new Promise((r) => setTimeout(r, 600 + attempt * 500));
   }
   throw new Error("信箱写入失败");
+}
+
+function putRequest(repo: string, name: string, body: string): Promise<void> {
+  const run = writeQueue.then(() => putRequestNow(repo, name, body));
+  writeQueue = run.catch(() => undefined);
+  return run;
 }
 
 async function askOnce(messages: LLMMessage[], name: string, waitMs: number = WAIT_MS): Promise<string> {
