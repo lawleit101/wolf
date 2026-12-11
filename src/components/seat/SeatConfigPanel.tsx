@@ -185,6 +185,23 @@ export function SeatConfigPanel() {
                 好了
               </button>
             </div>
+            <div style={{ margin: "10px 0" }}>
+              <button
+                type="button"
+                style={{ ...btn, background: "#8c1d18", borderColor: "#8c1d18" }}
+                onClick={() => {
+                  try {
+                    window.localStorage.removeItem("wolfcha.game_state");
+                  } catch {
+                    /* ignore */
+                  }
+                  window.location.reload();
+                }}
+              >
+                放弃这一局，开新局
+              </button>
+              <span style={{ fontSize: 12, color: "#6b5a45", marginLeft: 8 }}>key 和名单都会保留</span>
+            </div>
             <p style={{ fontSize: 13, color: "#6b5a45", margin: "6px 0 12px" }}>
               填了 key 的每一家都会上桌，座位轮流分。key 只存在这台手机的浏览器里。
             </p>
