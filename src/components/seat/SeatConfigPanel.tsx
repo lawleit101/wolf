@@ -6,6 +6,7 @@ import {
   PROVIDER_META,
   getSeatConfig,
   mailSeatNames,
+  modelsOf,
   saveSeatConfig,
   type ProviderId,
   type SeatConfig,
@@ -33,7 +34,7 @@ const btn: React.CSSProperties = {
   fontSize: 14,
 };
 
-async function testProvider(id: ProviderId, cfg: SeatConfig): Promise<string> {
+async function testOne(id: ProviderId, cfg: SeatConfig, model: string): Promise<string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${cfg[id].key.trim()}`,
@@ -47,22 +48,31 @@ async function testProvider(id: ProviderId, cfg: SeatConfig): Promise<string> {
       method: "POST",
       headers,
       body: JSON.stringify({
-        model: cfg[id].model.trim(),
+        model,
         messages: [{ role: "user", content: "只回复两个字：在的" }],
-        max_tokens: 200,
+        max_tokens: 2000,
       }),
     });
     const text = await res.text();
-    if (!res.ok) return `不通（${res.status}）：${text.slice(0, 160)}`;
-    try {
-      const j = JSON.parse(text) as { choices?: { message?: { content?: string } }[] };
-      return `通了：${(j.choices?.[0]?.message?.content ?? "").slice(0, 30) || "（空回复）"}`;
-    } catch {
-      return "通了";
-    }
+    if (!res.ok) return `不通（${res.status}）：${text.slice(0, 120)}`;
+    return "通了";
   } catch (e) {
     return `连不上：${e instanceof Error ? e.message : String(e)}`;
   }
+}
+
+/** 一家填了几个模型就逐个测；全部通才算"通了"。 */
+async function testProvider(id: ProviderId, cfg: SeatConfig): Promise<string> {
+  const models = modelsOf(cfg, id);
+  if (models.length === 0) return "不通：没填模型名";
+  const parts: string[] = [];
+  let allOk = true;
+  for (const m of models) {
+    const r = await testOne(id, cfg, m);
+    if (r !== "通了") allOk = false;
+    parts.push(models.length > 1 ? `${m} ${r}` : r);
+  }
+  return allOk ? `通了${models.length > 1 ? `（${models.join("、")}）` : ""}` : parts.join("；");
 }
 
 const KEY_REPO = "lawleit101/live";
@@ -237,7 +247,7 @@ export function SeatConfigPanel() {
                 />
                 <input
                   style={box}
-                  placeholder="模型名"
+                  placeholder="模型名，多个用逗号隔开，每个占一个座位"
                   value={cfg[id].model}
                   onChange={(e) => setProv(id, { model: e.target.value })}
                 />

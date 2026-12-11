@@ -37,8 +37,8 @@ export const PROVIDER_META: Record<ProviderId, { label: string; url: string; key
 const STORAGE_KEY = "wolf_seat_config_v1";
 
 export const DEFAULT_SEAT_CONFIG: SeatConfig = {
-  deepseek: { enabled: true, key: "", model: "deepseek-flash" },
-  gemini: { enabled: true, key: "", model: "gemini-3.7-flash" },
+  deepseek: { enabled: true, key: "", model: "deepseek-v4-pro" },
+  gemini: { enabled: true, key: "", model: "gemini-4-hydrogen,gemini-4-neon" },
   claude: { enabled: true, key: "", model: "claude-sonnet-5-5" },
   fable: { enabled: false, token: "", repo: "lawleit101/wolf", names: "Fable" },
 };
@@ -49,6 +49,9 @@ export function getSeatConfig(): SeatConfig {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SEAT_CONFIG;
     const p = JSON.parse(raw) as Partial<SeatConfig>;
+    // 早先的默认模型名换成现在的默认（自己改过的不动）
+    if (p.deepseek?.model === "deepseek-flash") p.deepseek.model = DEFAULT_SEAT_CONFIG.deepseek.model;
+    if (p.gemini?.model === "gemini-3.7-flash") p.gemini.model = DEFAULT_SEAT_CONFIG.gemini.model;
     return {
       deepseek: { ...DEFAULT_SEAT_CONFIG.deepseek, ...(p.deepseek ?? {}) },
       gemini: { ...DEFAULT_SEAT_CONFIG.gemini, ...(p.gemini ?? {}) },
@@ -71,8 +74,32 @@ export function saveSeatConfig(cfg: SeatConfig): void {
 
 export function activeProviders(cfg: SeatConfig = getSeatConfig()): ProviderId[] {
   return (["deepseek", "gemini", "claude"] as ProviderId[]).filter(
-    (id) => cfg[id].enabled && cfg[id].key.trim() && cfg[id].model.trim()
+    (id) => cfg[id].enabled && cfg[id].key.trim() && modelsOf(cfg, id).length > 0
   );
+}
+
+/** 一家可以填多个模型，逗号分隔；每个模型各占一个座位。 */
+export function modelsOf(cfg: SeatConfig, id: ProviderId): string[] {
+  return cfg[id].model
+    .split(/[,，\s]+/)
+    .map((m) => m.trim())
+    .filter(Boolean);
+}
+
+/** API 座位在桌上显示的名字：gemini-4-neon → Neon，deepseek-v4-pro → DeepSeek。 */
+export function seatNickname(model: string | undefined): string | null {
+  if (!model || model.startsWith("mail:")) return null;
+  const slash = model.indexOf("/");
+  if (slash <= 0) return null;
+  const id = model.slice(0, slash);
+  const name = model.slice(slash + 1);
+  if (id === "deepseek") return "DeepSeek";
+  if (id === "claude") return "Claude";
+  if (id === "gemini") {
+    const tail = name.replace(/^gemini-[0-9.]+-?/, "").split("-")[0];
+    return tail ? tail.charAt(0).toUpperCase() + tail.slice(1) : "Gemini";
+  }
+  return null;
 }
 
 export function fableReady(cfg: SeatConfig = getSeatConfig()): boolean {
@@ -109,10 +136,12 @@ export function buildSeatModels(count: number): string[] {
   for (const name of mailSeatNames(cfg)) {
     if (out.length < count) out.push(`${MAIL_PREFIX}${name}`);
   }
-  let i = Math.floor(Math.random() * provs.length);
+  // 按 DeepSeek → Gemini → Claude 的顺序，每个模型各占一个座位，不够再从头轮
+  const flat: string[] = [];
+  for (const id of provs) for (const m of modelsOf(cfg, id)) flat.push(`${id}/${m}`);
+  let i = 0;
   while (out.length < count) {
-    const id = provs[i % provs.length];
-    out.push(`${id}/${cfg[id].model.trim()}`);
+    out.push(flat[i % flat.length]);
     i += 1;
   }
   for (let k = out.length - 1; k > 0; k -= 1) {
@@ -141,7 +170,7 @@ function httpRoute(id: ProviderId, cfg: SeatConfig, model?: string): HttpRoute {
     headers["x-api-key"] = key;
     headers["anthropic-dangerous-direct-browser-access"] = "true";
   }
-  return { kind: "http", provider: id, url: PROVIDER_META[id].url, model: model || cfg[id].model.trim(), headers };
+  return { kind: "http", provider: id, url: PROVIDER_META[id].url, model: model || modelsOf(cfg, id)[0] || "", headers };
 }
 
 /** 没指定座位模型的调用（生成人设、总结、复盘）走第一家可用的。 */

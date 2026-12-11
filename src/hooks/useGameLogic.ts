@@ -52,7 +52,7 @@ import { supabase } from "@/lib/supabase";
 import { gameStatsTracker } from "@/hooks/useGameStats";
 import { gameSessionTracker } from "@/lib/game-session-tracker";
 import { isCustomKeyEnabled } from "@/lib/api-keys";
-import { mailSeatName } from "@/lib/seat-config";
+import { mailSeatName, seatNickname } from "@/lib/seat-config";
 import { resetAbsentSeats } from "@/lib/fable-relay";
 import { isQuotaExhaustedMessage } from "@/lib/llm";
 import { aiLogger } from "@/lib/ai-logger";
@@ -1521,6 +1521,21 @@ export function useGameLogic() {
       players.forEach((pl) => {
         const mailName = pl.isHuman ? null : mailSeatName(pl.agentProfile?.modelRef?.model);
         if (mailName) pl.displayName = mailName;
+      });
+      // API 座位：直接用模型的名字上桌（Hydrogen、Neon、DeepSeek…），重名的加序号
+      const takenNames = new Set(players.filter((pl) => pl.isHuman || mailSeatName(pl.agentProfile?.modelRef?.model)).map((pl) => pl.displayName.toLowerCase()));
+      players.forEach((pl) => {
+        if (pl.isHuman) return;
+        const nick = seatNickname(pl.agentProfile?.modelRef?.model);
+        if (!nick) return;
+        let name = nick;
+        let n = 2;
+        while (takenNames.has(name.toLowerCase())) {
+          name = `${nick}${n}`;
+          n += 1;
+        }
+        takenNames.add(name.toLowerCase());
+        pl.displayName = name;
       });
 
       let newState: GameState = {

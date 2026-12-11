@@ -309,6 +309,12 @@ export async function generateCompletion(
 
   if (!response.ok) {
     const errorText = await response.text();
+    // 这个座位自己的模型调不通（比如免费档用不了、模型名不对）：换默认那家顶上，别让这一步空掉
+    const fallback = defaultRoute();
+    if (fallback && options.model && !(fallback.url === apiUrl && fallback.model === model)) {
+      console.warn(`[llm] ${model} 调用失败(${response.status})，改用 ${fallback.model}`, errorText.slice(0, 200));
+      return generateCompletion({ ...options, model: "" });
+    }
     try {
       const errorJson = JSON.parse(errorText);
       throw new Error(errorJson.error || `API error: ${response.status}`);
@@ -405,6 +411,12 @@ export async function* generateCompletionStream(
 
   if (!response.ok) {
     const errorText = await response.text();
+    const fallback = defaultRoute();
+    if (fallback && options.model && !(fallback.url === apiUrl && fallback.model === model)) {
+      console.warn(`[llm] ${model} 调用失败(${response.status})，改用 ${fallback.model}`, errorText.slice(0, 200));
+      yield* generateCompletionStream({ ...options, model: "" });
+      return;
+    }
     try {
       const errorJson = JSON.parse(errorText);
       throw new Error(errorJson.error || `API error: ${response.status}`);
