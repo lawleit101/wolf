@@ -505,11 +505,19 @@ export function useBadgePhase(
     setGameState(currentState);
     const aiPlayers = currentState.players.filter((p) => p.alive && !p.isHuman && !candidates.includes(p.seat));
     try {
-      for (const aiPlayer of aiPlayers) {
+      // 警徽票同时发出，不排队
+      const badgeSnapshot = currentState;
+      const pendingBadgeVotes = aiPlayers.map((p) => {
+        const pr = generateAIBadgeVote(badgeSnapshot, p);
+        pr.catch(() => undefined);
+        return pr;
+      });
+      for (let badgeIndex = 0; badgeIndex < aiPlayers.length; badgeIndex += 1) {
+        const aiPlayer = aiPlayers[badgeIndex];
         setIsWaitingForAI(true);
         let targetSeat: number;
         try {
-          targetSeat = await generateAIBadgeVote(currentState, aiPlayer);
+          targetSeat = await pendingBadgeVotes[badgeIndex];
         } catch (e) {
           console.warn("[wolfcha] AI badge vote threw, treating as abstain", e);
           targetSeat = BADGE_VOTE_ABSTAIN;

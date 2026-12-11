@@ -3,6 +3,7 @@ import "./globals.css";
 import { Toaster } from "sonner";
 import { SeatConfigPanel } from "@/components/seat/SeatConfigPanel";
 import { StateMirror } from "@/components/seat/StateMirror";
+import { WaitingChip } from "@/components/seat/WaitingChip";
 
 export const metadata: Metadata = {
   title: "Wolfcha - 猹杀",
@@ -28,6 +29,7 @@ export default function RootLayout({
         {children}
         <SeatConfigPanel />
         <StateMirror />
+        <WaitingChip />
       </body>
     </html>
   );

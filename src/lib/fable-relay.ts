@@ -50,6 +50,12 @@ function gh(path: string, init?: RequestInit): Promise<Response> {
 }
 
 const reqSha: Record<string, string | undefined> = {};
+
+/** 现在正在等谁回信（给屏幕上的提示用）。 */
+const waiting = new Map<string, number>();
+export function waitingSeats(): { name: string; since: number }[] {
+  return [...waiting.entries()].map(([name, since]) => ({ name, since }));
+}
 const chains: Record<string, Promise<unknown>> = {};
 
 async function putRequest(repo: string, name: string, body: string): Promise<void> {
@@ -97,11 +103,14 @@ async function askOnce(messages: LLMMessage[], name: string, waitMs: number = WA
 export function askFable(messages: LLMMessage[], name: string): Promise<string> {
   if (absent.has(name)) return Promise.reject(new Error(`${name} 这局不在，直接代打`));
   const run = (chains[name] ?? Promise.resolve()).then(async () => {
+    waiting.set(name, Date.now());
     try {
       return await askOnce(messages, name);
     } catch (err) {
       absent.add(name);
       throw err;
+    } finally {
+      waiting.delete(name);
     }
   });
   chains[name] = run.catch(() => undefined);

@@ -319,8 +319,7 @@ export function WelcomeScreen({
 
     // 检查 API Key 配置
     if (!isApiConfigured()) {
-      setIsApiConfigOpen(true);
-      toast("请先配置 API Key");
+      toast("先点左下角「座位 / Key」，贴令牌并点「从仓库读钥匙」");
       return;
     }
 

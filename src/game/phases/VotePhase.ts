@@ -86,12 +86,20 @@ export class VotePhase extends GamePhase {
     let tokenInvalidated = false;
     setIsWaitingForAI(true);
     try {
-      for (const aiPlayer of aiPlayers) {
+      // 投票本来就是同时进行的：所有 AI 的票一起发出去，不用一个个排队等
+      const voteSnapshot = currentState;
+      const pendingVotes = aiPlayers.map((p) => {
+        const pr = generateAIVote(voteSnapshot, p);
+        pr.catch(() => undefined);
+        return pr;
+      });
+      for (let voteIndex = 0; voteIndex < aiPlayers.length; voteIndex += 1) {
+        const aiPlayer = aiPlayers[voteIndex];
         if (!isTokenValid(token)) {
           tokenInvalidated = true;
           break;
         }
-        const vote = await generateAIVote(currentState, aiPlayer);
+        const vote = await pendingVotes[voteIndex];
         if (!isTokenValid(token)) {
           tokenInvalidated = true;
           break;
