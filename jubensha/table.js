@@ -363,6 +363,10 @@ function draw(){
   const waiting=indices().filter(i=>!g.got[i]);
   $('status').textContent=((g.formal??(g.book.toLowerCase()===liveRepo))?'正式 · ':'试跑 · ')+'桌次 '+g.id.slice(0,8)+' · '+phases[g.p+1]+' · '+(g.pending.length?'正在发信':g.p===5?(g.finished?'已结束':'待判词'):(6-waiting.length)+'/6 已交')+
     (g.p<5&&waiting.length?' · 还差 '+waiting.map(i=>label(i)+' '+who(g.names[i])).join('、'):'');
+  if(g.book.toLowerCase()===practiceRepo&&!g.formal){
+    const switchLive=add('button','退出试跑，转正式开局',area);
+    switchLive.onclick=()=>location.assign(location.pathname+'?switch=live#mode=live');
+  }
   if(g.p<5){
     if(g.p===-1&&g.closed[-1]&&token)button('全员到齐 · 开始',start,area,'go').id='start';
     const grid=add('div','');grid.id='wrap';
@@ -472,6 +476,18 @@ function boot(){
   launch.incoming='';
   if(incoming)localStorage.setItem(TOKEN_KEY,incoming);
   token=localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(KEY)||'';
+  // Keep the saved snapshot until setup validates the new book and mailbox.
+  if(g&&!g.formal&&g.book.toLowerCase()===practiceRepo&&!launch.invalid&&launch.route==='live'){
+    if(confirm('退出当前假局，切换到正式剧本？正式点名将清除旧信件和假局存档。全员到齐后仍须你点开始。')){
+      g=null;
+      formal=true;
+      mode(true);
+      if(token)enter();
+      return;
+    }
+    history.replaceState(null,'',location.pathname+'#mode=practice');
+    launch.explicit=false;
+  }
   if(!g)mode(false);
   else draw();
   if(launch.invalid){
