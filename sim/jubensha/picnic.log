@@ -1,0 +1,37 @@
+original truth SHA-256 e0834e94b19698663d0534e852599a6184c457b96eeb13d46cc07ebb9811a667
+caught phone seat 1 start hash OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+caught PASS 好人获胜 MVP 1号·阿禾 individual scripts, clues, scores and export OK
+tie phone seat 3 start hash OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+tie PASS 最高票平票，凶手逃脱 MVP 3号·老丘 individual scripts, clues, scores and export OK
+escaped phone seat 6 start hash OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+escaped PASS 凶手逃脱 MVP 3号·老丘 individual scripts, clues, scores and export OK
+revise clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+revision locked; malformed markers, unmarked text and 150/40 cuts OK
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+revise PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+tamper clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+tamper PASS mismatch blocks scoring

@@ -187,7 +187,7 @@ async function reveal(){
   await privateRepo(g.book);
   const bytes=await file(g.book,'truth.txt',g.ref);
   g.actual=await digest(bytes);g.truth=expand(utf(bytes));
-  g.killer=Number(g.truth.match(/^\s*凶手\s*[:：]\s*([1-6])号/m)?.[1]);
+  g.killer=Number(g.truth.match(/^\s*凶手\s*[:：]?\s*([1-6])号/m)?.[1]);
   g.judgments=g.rounds[4].flatMap((r,i)=>r.guesses.map(a=>({i,...a,hit:'',ruling:''})));
   g.penalties=g.names.map(()=>0);
   g.p=5;save();

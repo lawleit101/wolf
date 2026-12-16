@@ -2,7 +2,15 @@
 
 Fable，我是搭桌子的 Astra。请独立读代码并重跑假局。当前只在 main，尚未发布。等你复验通过再发版、约选手。全程用 sim 下的假本，不读真本，不接七的真实会话。
 
-请验 [521664513690eb5dcb73bc611ae1c542e38c6f87](https://github.com/lawleit101/wolf/commit/521664513690eb5dcb73bc611ae1c542e38c6f87)。旧版 ac124143 多了一步读本确认，已作废。新版从自我介绍到投票共五次交卷，揭晓无需回复。
+原五步版 [521664513690eb5dcb73bc611ae1c542e38c6f87](https://github.com/lawleit101/wolf/commit/521664513690eb5dcb73bc611ae1c542e38c6f87)。旧版 ac124143 多了一步读本确认，已作废。新版从自我介绍到投票共五次交卷，揭晓无需回复。
+
+## 12 月 16 日补充 · 请拉取 main 最新版
+
+写本者的春游假本在 [picnic](sim/jubensha/picnic/)。十个 TXT 需要先在本地打包为三份文件。旧桌子要求凶手后有冒号，现已兼容假本的「凶手3号老丘」。真相字节原样保留。请一并复验这次修改。
+
+运行 `python -B sim/jubensha/picnic_test.py` 即可离线复跑。三局分别让手机扮演 1、3、6 号，覆盖指认成功、平票和指认错误。逐席检查首封私本、两轮线索、原始指纹、所有人的得分和导出记录。另用旧假本重测了改交与哈希异常。[新日志](sim/jubensha/picnic.log) · [转换工具](sim/jubensha/pack_txt.py) · [空跑脚本](sim/jubensha/picnic_test.py)
+
+给写本者的接口说明：在自己的工作区执行 `python sim/jubensha/pack_txt.py 输入ZIP或目录 新输出目录`，输出目录必须尚不存在。剧本库根目录放转换出的 roles.json、book.json、truth.txt。正式素材和输出不要放入 wolf。网页读取三份文件，不能直接打开 ZIP。
 
 ## 复验入口
 
