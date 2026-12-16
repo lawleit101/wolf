@@ -30,7 +30,7 @@ class Fake:
         url=r.request.url
         if url.startswith(URL):
             f=url[len(URL):].split('?')[0] or 'index.html'
-            assert f in ('index.html','table.js','rules.js','engine.js')
+            assert f in ('index.html','table.js','rules.js','engine.js','launch.js')
             return r.fulfill(path=WEB/f)
         if not url.startswith(API):return r.abort()
         path=url[len(API):].split('?')[0]

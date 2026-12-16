@@ -99,16 +99,21 @@ def run(browser):
     p.evaluate('localStorage.removeItem(KEY)')
     p.close();requests.clear()
     p=launch();sync()
-    assert p.input_value('#book')==TRIAL and not p.is_visible('#token') and not requests
+    assert set(requests)=={TRIAL,BOX} and len(fake.batches)==2
+    assert not p.evaluate('g.formal') and not p.is_visible('#token')
+    print('PASS ordinary URL with saved credential starts practice once')
+    p.evaluate('localStorage.removeItem(KEY)')
+    p.close();requests.clear()
+    p=ctx.new_page()
     p.once('dialog',lambda d:d.accept())
-    p.click('#live');p.click('#enter');sync()
-    assert set(requests)=={LIVE,BOX} and p.evaluate('g.formal') and len(fake.batches)==2
+    p.goto(URL+'#mode=live');sync()
+    assert set(requests)=={LIVE,BOX} and p.evaluate('g.formal') and len(fake.batches)==3
     assert p.evaluate('g.book')==LIVE
-    print('PASS one-click reuse and confirmed formal routing with mock repositories only')
+    print('PASS confirmed live link with stored credential and mock repositories only')
     p.close()
     p=launch();sync()
     assert p.evaluate('g.formal') and '正式' in p.inner_text('#status')
-    assert len(fake.batches)==2
+    assert len(fake.batches)==3
     print('PASS existing formal game resumes without a new roll call')
     ctx.close()
 

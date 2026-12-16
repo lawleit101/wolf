@@ -7,7 +7,7 @@ const defaultMail='lawleit101/zhixie-weiji';
 let formal=false;
 function mode(real){
   if(busy||g)return;
-  if(real&&!formal&&!confirm('切换到正式剧本？点名会清除上一局的信件。全员到齐后仍须你点开始。'))return;
+  if(real&&!formal&&!confirm('切换到正式剧本？点名会清除上一局的信件。全员到齐后仍须你点开始。'))return false;
   formal=real;
   $('book').value=real?liveRepo:practiceRepo;
   $('practice').setAttribute('aria-pressed',String(!real));
@@ -15,6 +15,7 @@ function mode(real){
   $('modeHint').textContent=real?'正式剧本 · 请确认所有选手都已准备好。':'春游假本 · 练习收发信、投票和保存记录。';
   $('modeHint').className=real?'warn':'ok';
   draw();
+  return true;
 }
 const check=(ok,why)=>{if(!ok)throw Error(why)};
 const uuid=()=>crypto.randomUUID();
@@ -353,6 +354,7 @@ function draw(){
   $('setup').hidden=!!g;$('auth').hidden=!!token&&!!g;
   $('keyEntry').hidden=!!token;
   $('credentials').hidden=!(localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(KEY));
+  $('bookmarks').hidden=!token||!localStorage.getItem(TOKEN_KEY);
   $('enter').textContent=g?'恢复主持':formal?'正式开局 · 点名':'假本试跑 · 点名';
   if(!g)return;
   player();
@@ -377,7 +379,7 @@ function draw(){
   else{
     add('h2','MVP · '+tally().mvp.join('、'));add('p',finalText());
     button('保存整局记录',download,area,'go');
-    if(!g.pending.length)button('新桌',()=>{if(confirm('已保存记录？清除本机本局存档。')){localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);location.reload()}});
+    if(!g.pending.length)button('新桌',()=>{if(confirm('已保存记录？清除本机本局存档。')){localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);history.replaceState(null,'',location.pathname+'#setup');location.reload()}});
   }
   for(let p=3;p>=0;p--)if(g.rounds[p]){
     const title=phases[p+1]+' · 六份发言';
@@ -406,6 +408,7 @@ async function run(action){
   }catch(e){
     if(JSON.stringify(g)!==saved){g=JSON.parse(saved);$('player').dataset.key=''}
     $('err').textContent=e.message+'。可重新尝试。';
+    if(/GitHub 401/.test(e.message)&&localStorage.getItem(TOKEN_KEY)===token)localStorage.removeItem(TOKEN_KEY);
     if(/GitHub 40[134]/.test(e.message)||(!g&&!localStorage.getItem(TOKEN_KEY)))token='';
   }finally{
     draw();busy=false;$('enter').disabled=false;$('forget').disabled=false;
@@ -419,7 +422,7 @@ function forget(){
   localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(KEY);
   sessionStorage.removeItem('wolf.jubensha.picnic.v1');
-  token='';keys={};$('token').value='';
+  token='';keys={};$('token').value='';$('bookmarks').open=false;
   draw();
   $('notice').textContent='令牌已从此浏览器移除，对局与草稿已保留。';
 }
@@ -431,7 +434,7 @@ window.addEventListener('storage',e=>{
 });
 $('practice').onclick=()=>mode(false);
 $('live').onclick=()=>mode(true);
-$('enter').onclick=()=>{
+function enter(){
   if(busy)return;
   const entered=$('token').value.trim();
   if(!entered&&!token){$('err').textContent='请输入令牌';return}
@@ -447,11 +450,48 @@ $('enter').onclick=()=>{
     sessionStorage.removeItem(KEY);
   });
 };
+$('enter').onclick=enter;
+async function copyPrivate(route){
+  const current=localStorage.getItem(TOKEN_KEY);
+  if(!current||!token||current!==token)return;
+  const link=new URL(location.pathname,location.origin);
+  link.hash=new URLSearchParams({t:current,mode:route}).toString();
+  try{
+    await navigator.clipboard.writeText(link.href);
+    $('notice').textContent=(route==='live'?'正式':'假本')+'链接已复制。请存到自己的书签。';
+  }catch{
+    $('notice').textContent='浏览器未允许复制。请允许剪贴板访问后再试。';
+  }
+}
+$('copyPractice').onclick=()=>copyPrivate('practice');
+$('copyLive').onclick=()=>copyPrivate('live');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&g&&token&&(g.p!==5||g.pending.length))run()});
 $('mail').value=defaultMail;
-token=localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(KEY)||'';
-if(!g)mode(false);
-else{
-  draw();
-  if(token)run(loadKeys);
+function boot(){
+  const incoming=launch.incoming;
+  launch.incoming='';
+  if(incoming)localStorage.setItem(TOKEN_KEY,incoming);
+  token=localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(KEY)||'';
+  if(!g)mode(false);
+  else draw();
+  if(launch.invalid){
+    $('err').textContent='私人链接格式有误，未自动点名。';
+    return;
+  }
+  if(g){
+    // A new link can renew access, but it must never replace a running game.
+    if(incoming)enter();
+    else if(token)run(loadKeys);
+    if(launch.explicit&&((launch.route==='live')!==(g.formal??(g.book.toLowerCase()===liveRepo))))
+      $('notice').textContent='已保留本机原有对局，没有切换模式或重新点名。';
+    return;
+  }
+  if(launch.setup)return;
+  if(launch.route==='live'&&!mode(true)){
+    draw();
+    $('notice').textContent='已取消正式开局，没有发送点名。';
+    return;
+  }
+  if(token)enter();
 }
+boot();
