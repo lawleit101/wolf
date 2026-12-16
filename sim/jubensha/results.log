@@ -1,56 +1,50 @@
-late old mail removed; roll call only
-closed -1 6/6
-closed 0 6/6
-holding sixth answer for 180 real seconds
-still waiting after 180.05s; no substitution
-closed 1 6/6
-closed 2 6/6
-closed 3 6/6
-closed 4 6/6
-late PASS ✓ 真相校验一致 automatic export OK
-revise old mail removed; roll call only
-closed -1 6/6
-closed 0 6/6
-closed 1 6/6
-latest revision accepted; post-close overwrite ignored
-closed 2 6/6
-closed 3 6/6
-closed 4 6/6
-revise PASS ✓ 真相校验一致 automatic export OK
-reload old mail removed; roll call only
-closed -1 6/6
-closed 0 6/6
-closed 1 6/6
-reload at 5/6; identical request IDs, no resend
-closed 2 6/6
-closed 3 6/6
-closed 4 6/6
-reload PASS ✓ 真相校验一致 automatic export OK
-tamper old mail removed; roll call only
-closed -1 6/6
-closed 0 6/6
-closed 1 6/6
-closed 2 6/6
-closed 3 6/6
-closed 4 6/6
-tamper PASS ⚠ 真相校验失败，请勿采信 automatic export OK
-replace old mail removed; roll call only
-closed -1 6/6
-closed 0 6/6
-manual substitute receives own history; old seat ignored
-closed 1 6/6
-closed 2 6/6
-closed 3 6/6
-closed 4 6/6
-replace PASS ✓ 真相校验一致 automatic export OK
-invalid old mail removed; roll call only
-closed -1 6/6
-closed 0 6/6
-invalid speech, self question and double question rejected
-closed 1 6/6
-closed 2 6/6
-missing reply rejected
-closed 3 6/6
-closed 4 6/6
-invalid PASS ✓ 真相校验一致 automatic export OK
-PASS · local Git · auto check-in, one blocking wait, read receipt
+late clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+5/6 waiting on Opus for 180 real seconds
+still waiting after 180.03s; no substitution
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+late PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+revise clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+revision locked; malformed markers, unmarked text and 150/40 cuts OK
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+revise PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+reload clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+draft + submitted 5/6 survived refresh; no resend
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+reload PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+tie clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+self vote and missing seat returned individually; five votes unchanged
+step 5 closed 6/6
+tie PASS 最高票平票，凶手逃脱 SHA-256, secrets, penalty, MVP and export OK
+replace clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+manual substitute: earlier letters + own role; former seat ignored
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+replace PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+tamper clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+tamper PASS mismatch blocks scoring
+mixed PASS · phone + Opus + 4 mock providers · distinct fake keys · 24 calls · five-way MVP
+PASS · disposable local Git · Opus automatic check-in, six deliveries, five replies, no read receipt

@@ -30,7 +30,7 @@ class Fake:
         url=r.request.url
         if url.startswith(URL):
             f=url[len(URL):] or 'index.html'
-            assert f in ('index.html','table.js')
+            assert f in ('index.html','table.js','rules.js','engine.js')
             return r.fulfill(path=WEB/f)
         if not url.startswith(API):return r.abort()
         path=url[len(API):].split('?')[0]
@@ -73,103 +73,132 @@ def play(browser,case):
     f.tamper=case=='tamper'
     ctx.route('**/*',f.handle)
     errors=[];downloads=[]
-    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.on('pageerror',lambda e:errors.append(str(e)) or print('PAGE ERROR',e))
     p.on('download',lambda d:downloads.append(d))
     p.goto(URL)
-    for k,v in dict(book='test/book',mail='test/box',names='a,b,c,d,e,f',token='fake-secret').items():p.fill('#'+k,v)
-    p.click('#enter')
+    for k,v in dict(book='test/book',mail='test/box',token='fake-secret').items():p.fill('#'+k,v)
+    p.evaluate("document.querySelector('#setup details').open=true")
+    p.fill('#exclude','他 2 3 4 5 6\n七 1 2 3 4 5')
     def sync():
-        for _ in range(400):
+        for _ in range(600):
             if not p.evaluate('busy'):break
             p.wait_for_timeout(25)
         assert not p.evaluate('busy')
         assert not errors and not p.inner_text('#err'),(errors,p.inner_text('#err'))
+    def click(selector):
+        p.click(selector,timeout=3000);sync()
     def tick():
         sync();p.evaluate('run()');sync()
     def state():return p.evaluate('g')
-    sync()
+    def letter(i):
+        g=state()
+        n=g['names'][i].lower()
+        e=json.loads(f.data[f.tree('req')['mail/req-'+n+'.json']])
+        assert e['id']==g['env'][i]['id']
+        return n,e
+    click('#enter')
     assert not f.tree('ans') and f.files==['roles.json']
-    print(case,'old mail removed; roll call only',flush=True)
-    for stage in range(-1,5):
-        req=[pair for pair in f.batches[-1] if pair[0] in state()['names']]
-        assert len(req)==6 and len(f.batches)==stage+2+int(case=="replace" and stage>1)
-        assert state()['p']==stage
-        for i,(_,env) in enumerate(req):
+    assert state()['names'][0]=='他' and state()['names'][5]=='Opus'
+    for i in range(1,6):f.send(letter(i),'到')
+    tick()
+    assert f.files==['roles.json']
+    click('#start')
+    print(case,'clean startup; all present; manual start; exclusions OK',flush=True)
+    for step in range(5):
+        assert state()['p']==step and len(f.batches[-1])>=5
+        req={i:letter(i) for i in range(1,6)}
+        for i,(_,env) in req.items():
             s=env['messages'][0]['content']
-            assert s.startswith('你是 '+str(i+1)+'号·'),s
-            assert ('PRIVATE' in s)==(stage==0)
-            if stage==0:assert 'PRIVATE'+str(i) in s and s.count('PRIVATE')==1 and state()['hash'] in s
-            if stage>0:assert s.count('线索')==(2 if stage<4 else 0)
-            if stage>1:assert all(f'说{stage-1}-{j}' in s for j in range(6))
+            assert s.startswith(f'第{step+1}步') and f'{i+1}号·' in s.split('\n')[0]
+            assert ('PRIVATE' in s)==(step==0)
+            if step==0:assert 'PRIVATE'+str(i) in s and s.count('PRIVATE')==1 and state()['hash'] in s and '九、头一回' in s
+            if step in (1,2):assert ('线索甲','线索乙')[step-1] in s
+            if step>0:assert f'说{step-1}-0' in s
+            if step==3:assert '线索甲' not in s and '线索乙' not in s
         def answer(i):
-            a=[] if stage<=1 else [dict(to=(i-1)%6+1,a='答复')]
-            if stage<1:return '到' if stage==-1 else '已读'
-            if stage==4:return json.dumps(dict(vote=2,reason='证据',answers=a))
-            return json.dumps(dict(speech=f'说{stage}-{i}',ask=dict(to=(i+1)%6+1,q='在哪？'),answers=a))
-        for i in range(5):f.send(req[i],answer(i))
+            if step==4:
+                vote=([2,1,2,1,2,1] if case=='tie' else [2,1,2,2,2,2])[i]
+                return f'【投票】{vote}号【理由】证据{i}【猜秘密】无'
+            if step==1 and case=='revise' and i==2:return '[发 言]说1-2'+'长'*200+'【提问】@4号：'+'问'*45
+            if step==1 and case=='revise' and i==3:return '没有标记的原话'
+            q=f'@{(i+1)%6+1}号：在哪？'
+            return f'【回答】{i}号问的：答复【发言】说{step}-{i}【提问】{q}'
+        if step<4:
+            if step:p.fill('#a5','回答'+('长'*80 if step==2 else ''))
+            p.fill('#speech',f'说{step}-0')
+            if step<3:
+                p.select_option('#to','2');p.fill('#q','请说说时间？')
+        else:
+            assert not p.locator('#vote option[value="1"]').count()
+            p.select_option('#vote','2');p.fill('#reason','线索');p.select_option('#to1','2');p.fill('#guess1','色卡2')
+        if case=='reload' and step==2:
+            p.reload();sync()
+            assert p.input_value('#speech')=='说2-0'
+        click('#submit')
+        for i in range(1,5):f.send(req[i],answer(i))
         tick()
-        assert len(state()['got'])==5 and req[5][0] in p.inner_text('#game h2')
-        assert 'truth.txt' not in f.files
-        if stage>=1:assert f'说{stage}-0' not in p.inner_text('#game')
-        if stage==-1:assert not p.locator('#game .go').count()
-        if stage==1 and case=='replace':
-            p.once('dialog',lambda dialog:dialog.accept('newseat'))
-            p.click('#wrap button');sync()
-            new=next(pair for pair in f.batches[-1] if pair[0]=='newseat')
-            assert 'PRIVATE5' in new[1]['messages'][0]['content']
-            assert len(state()['got'])==5
-            f.send(req[5],answer(5));tick()
-            assert state()['p']==1
-            req[5]=new
-            print('manual substitute receives own history; old seat ignored')
-        if stage==1 and case=='invalid':
-            for bad in [dict(speech='长'*151,answers=[]),dict(speech='问',ask=dict(to=6,q='谁？'),answers=[]),
-                        dict(speech='问',ask=dict(to=2,q='谁？哪？'),answers=[])]:
-                f.send(req[5],json.dumps(bad));tick()
-                assert state()['p']==1 and state()['errors']['5']
-            print('invalid speech, self question and double question rejected')
-        if stage==3 and case=='invalid':
-            x=json.loads(answer(5));x['answers']=[]
-            f.send(req[5],json.dumps(x));tick()
-            assert state()['p']==3 and state()['errors']['5']
-            print('missing reply rejected')
-        if stage==1 and case=='late':
+        assert len(state()['got'])==5 and state()['names'][5] in p.inner_text('#status')
+        assert 'truth.txt' not in f.files and f'说{step}-1' not in p.inner_text('#game')
+        if step==1 and case=='late':
             t=time.monotonic()
-            print('holding sixth answer for 180 real seconds',flush=True)
-            p.wait_for_timeout(180000)
-            sync()
+            print('5/6 waiting on Opus for 180 real seconds',flush=True)
+            p.wait_for_timeout(180000);sync()
             assert state()['p']==1 and len(state()['got'])==5 and len(f.batches)==3
             print('still waiting after %.2fs; no substitution'%(time.monotonic()-t),flush=True)
-        if stage==2 and case=='reload':
+        if step==2 and case=='reload':
             p.reload();sync()
             assert len(state()['got'])==5 and len(f.batches)==4
-            print('reload at 5/6; identical request IDs, no resend')
-        if stage==2 and case=='revise':
-            x=json.loads(answer(0));x['speech']+='修订'
-            f.send(req[0],json.dumps(x));tick()
+            print('draft + submitted 5/6 survived refresh; no resend')
+        if step==1 and case=='revise':
+            f.send(req[1],answer(1).replace('说1-1','修订'));tick()
             assert '修订' not in p.inner_text('#game')
+        if step==2 and case=='replace':
+            p.once('dialog',lambda d:d.accept())
+            click('#replace5')
+            f.send(req[5],answer(5));tick()
+            assert len(state()['got'])==5
+            req[5]=letter(5)
+            assert 'PRIVATE5' in req[5][1]['messages'][0]['content']
+            print('manual substitute: earlier letters + own role; former seat ignored')
+        if step==4 and case=='tie':
+            for invalid in ['【投票】6号','【投票】弃票']:
+                f.send(req[5],invalid);tick()
+                assert len(state()['got'])==5 and 'truth.txt' not in f.files
+                old=req[5];req[5]=letter(5)
+                assert old[1]['id']!=req[5][1]['id']
+            print('self vote and missing seat returned individually; five votes unchanged')
         f.send(req[5],answer(5));tick()
-        if stage==-1:
-            assert f.files==['roles.json']
-            p.click('#game .go');sync()
-        if stage==2 and case=='revise':
-            f.send(req[0],answer(0));tick()
-            assert '修订' in state()['rounds']['2'][0]['speech']
-            print('latest revision accepted; post-close overwrite ignored')
-        print('closed',stage,'6/6',flush=True)
-    p.wait_for_timeout(250)
-    assert len(f.batches)==7+int(case=='replace') and len(downloads)==1
+        if step==1 and case=='revise':
+            f.send(req[1],answer(1));tick()
+            r=state()['rounds']['1']
+            assert r[1]['speech']=='修订' and len(r[2]['speech'])==150 and len(r[2]['ask']['q'])==40 and len(r[2]['cut'])==2
+            assert r[3]['speech']=='没有标记的原话'
+            print('revision locked; malformed markers, unmarked text and 150/40 cuts OK')
+        if step==2:assert '答 6号·己' in state()['rounds']['2'][0]['cut']
+        if step==3:assert all(not r['ask'] for r in state()['rounds']['3'])
+        print('step',step+1,'closed 6/6',flush=True)
+    assert state()['p']==5 and f.files==['roles.json','book.json','truth.txt']
+    if case=='tamper':
+        assert '校验失败' in p.inner_text('#game') and not p.locator('#finish').count()
+        print('tamper PASS mismatch blocks scoring');ctx.close();return
+    p.select_option('#hit0','yes');p.fill('#ruling0','符合色卡要点')
+    p.fill('#penalty2','1')
+    click('#finish')
+    p.wait_for_timeout(150)
+    assert len(downloads)==1
     record=json.loads(downloads[0].path().read_text())
-    assert len(record['rounds'])==4 and 'fake-secret' not in str(record) and 'PRIVATE' not in str(record)
-    assert ('校验一致' in record['verification'])!=f.tamper
-    assert '2号·乙' in record['truth']
+    assert len(record['rounds'])==5 and 'fake-secret' not in str(record) and 'PRIVATE' not in str(record)
+    scores=record['scores']
+    assert ('平票' in scores['result'])==(case=='tie')
+    assert [row['total'] for row in scores['rows']]==[4,3 if case=='tie' else 0,2,1 if case=='tie' else 3,3,1 if case=='tie' else 3]
+    assert scores['mvp']==['1号·甲'] and 'MVP' in letter(5)[1]['messages'][0]['content']
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    print(case,'PASS',record['verification'].splitlines()[0],'automatic export OK',flush=True)
+    print(case,'PASS',scores['result'],'SHA-256, secrets, penalty, MVP and export OK',flush=True)
     ctx.close()
 
 if __name__=='__main__':
     import sys
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'))
-        for case in sys.argv[1:] or ['late','revise','reload','tamper','replace','invalid']:play(browser,case)
+        for case in sys.argv[1:] or ['late','revise','reload','tie','replace','tamper']:play(browser,case)
         browser.close()

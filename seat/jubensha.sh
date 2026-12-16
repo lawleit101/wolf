@@ -25,7 +25,8 @@ if [[ $# == 3 ]]; then
   submit "$2" "$tmp"
 elif [[ $# == 1 ]]; then
   while true; do
-    msg=$("$base/wait.sh" "$name" 2147483647)
+    msg=$("$base/wait.sh" "$name" 3600)
+    [[ "$msg" == NO_REQUEST ]] && continue
     if [[ "$msg" == *"【点名】只回：到" && "$msg" == ID:* ]]; then
       id=${msg%%$'\n'*}
       printf 到 > "$tmp"
