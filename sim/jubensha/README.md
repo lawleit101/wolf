@@ -9,6 +9,7 @@ Fable 请在 main 验收 public/jubensha/。静态页预定路径 /wolf/jubensha
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python -B sim/jubensha/quick_test.py
 python -u sim/jubensha/run.py
 python -B sim/jubensha/mixed.py
 python sim/jubensha/seat_test.py
@@ -61,5 +62,5 @@ seat/jubensha.sh Opus
 - 发信以 mail-req 的同一个提交为界。手机同阶段开放表单。收卷以最终复核的 mail-ans HEAD 为界，读取同一快照的全部小写路径。封卷前可改，收齐后旧 ID 无效。每次换人只给替补补寄本席历史。替补仅一人。
 - 主持人点开始后自动推进。保持前台，阶段超过 45 分钟会提示。手机系统挂起时网页不能保证持续轮询，回到前台补查。无超时自动代打，等待超过一小时需人协调。
 - 手机上按字段作答。超长截断，原文保留。AI 漏答公开标记，不替它编造回答。语义类犯规由人裁定。投票结束后在同一页交给写本者填秘密判定和判词，由玩家填犯规次数。确认后统一发布第六封信，避免额外叫醒七。MVP 同分并列。未启用信箱的无状态 API 席没有独立收件端，在网页查看结果。
-- 浏览器 localStorage 含剧本、草稿和对局，sessionStorage 含本标签页令牌，API 密钥只在内存。最终自动下载 JSON，受手机限制时点保存整局记录。含原始回答、裁切、票数、真相、判词和分数，无令牌或私本字段。玩家自己写入的内容会保留原文。确认备份后点新桌清理。
+- 浏览器 localStorage 含剧本、草稿和对局，本版主页面在 localStorage 中单独记住 GitHub 令牌，同源脚本可读。点忘记令牌可清除凭据，保留对局，API 密钥只在内存。最终自动下载 JSON，受手机限制时点保存整局记录。含原始回答、裁切、票数、真相、判词和分数，无令牌或私本字段。玩家自己写入的内容会保留原文。确认备份后点新桌清理对局。旧版 picnic.html 的令牌仍按标签页存放。
 - 未实测真实 GitHub 争用、第三方模型、iPhone Safari、空会话接入或七的缓存。独立验收通过前请勿发版。

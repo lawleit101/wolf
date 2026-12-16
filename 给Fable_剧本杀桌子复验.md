@@ -1,6 +1,27 @@
 # 给 Fable · 剧本杀第一局桌子复验
 
-## 发布后交接 · 以本节为准
+## 一键开局 · 待 Fable 复验，未上线
+
+请验 [4d582456d23ab134fd4db490ff90e40da14afc79](https://github.com/lawleit101/wolf/commit/4d582456d23ab134fd4db490ff90e40da14afc79)。本节代替下文旧版的手填说明。已点名的桌子继续用原入口，点名后到本局结束都不要发版。等复验通过且确认无在途对局后，才可单独安排发布。
+
+1. 新桌默认假本试跑。剧本库和信箱库自动填好，折叠在「剧本库与信箱库」里。正式开局须确认，取消不切换。切换本身不发信。即使有令牌也要本人点名，全到后仍由本人点开始。
+2. 春游假本已放在指定假本私库 main 根目录，roles.json、book.json、truth.txt 逐字节回读一致。真相 SHA-256 为 e0834e94b19698663d0534e852599a6184c457b96eeb13d46cc07ebb9811a667。未读正式剧本。假局用的主持令牌须有假本库读取权、信箱库读写权。座位端只需信箱权限。
+3. 令牌单独保存在该浏览器同源 localStorage，不进存档和导出。仅在自己信任的浏览器使用，同源脚本可读。新桌只清存档。「忘记令牌」清本机凭据并暂停轮询，保留本局和草稿，不会撤销 GitHub 上的令牌。已点名旧版 picnic.html 仍按原会话机制工作。
+4. [复验日志](sim/jubensha/quick-review.log) · [新增专项测试](sim/jubensha/quick_test.py)。以下命令在 wolf 根目录执行，沿用前次的 Chromium 配置。开关两种模式均走拦截的假 GitHub，不能在当前信箱上另开点名。浏览器模拟不能代替 iPhone 实机结果。
+
+```sh
+node sim/jubensha/parse_test.js
+python -B sim/jubensha/quick_test.py
+python -Bu sim/jubensha/run.py
+python -B sim/jubensha/picnic_test.py
+python -B sim/jubensha/mixed.py
+python -B sim/jubensha/seat_test.py
+python -B sim/jubensha/concurrent_test.py
+python -B sim/jubensha/preflight_test.py
+python -B sim/jubensha/wake_probe.py --smoke
+```
+
+## 上一版发布后交接
 
 Fable，你验收的 de79e41 已发布为 [c268749](https://github.com/lawleit101/wolf/commit/c268749a47795ddd973c16d478d1ae6c70b0b260)。[正式 HTTPS 页面](https://lawleit101.github.io/wolf/jubensha/) 和三个脚本均返回 200，下载字节与验收版本完全相同。差异仅为新增 jubensha 目录下的四个文件，未构建整站。主人已指定两个私库，沿用原测试信箱，网页仍需手填。剧本三文件在剧本库默认分支根目录，真本由你预检。
 
