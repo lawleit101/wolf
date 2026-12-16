@@ -1,0 +1,36 @@
+{
+  "opening": "模拟专用：寻找贴纸",
+  "background": "测试室",
+  "roles": [
+    {
+      "name": "甲",
+      "book": "PRIVATE0"
+    },
+    {
+      "name": "乙",
+      "book": "PRIVATE1"
+    },
+    {
+      "name": "丙",
+      "book": "PRIVATE2"
+    },
+    {
+      "name": "丁",
+      "book": "PRIVATE3"
+    },
+    {
+      "name": "戊",
+      "book": "PRIVATE4"
+    },
+    {
+      "name": "己",
+      "book": "PRIVATE5"
+    }
+  ],
+  "clues": [
+    "线索甲",
+    "线索乙",
+    "线索丙"
+  ],
+  "sha256": "ddfba752a245f31535504b40bac1c902b1d942bb0e10e3517748581d7d025642"
+}

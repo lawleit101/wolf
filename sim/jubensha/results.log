@@ -1,0 +1,56 @@
+late old mail removed; roll call only
+closed -1 6/6
+closed 0 6/6
+holding sixth answer for 180 real seconds
+still waiting after 180.05s; no substitution
+closed 1 6/6
+closed 2 6/6
+closed 3 6/6
+closed 4 6/6
+late PASS ✓ 真相校验一致 automatic export OK
+revise old mail removed; roll call only
+closed -1 6/6
+closed 0 6/6
+closed 1 6/6
+latest revision accepted; post-close overwrite ignored
+closed 2 6/6
+closed 3 6/6
+closed 4 6/6
+revise PASS ✓ 真相校验一致 automatic export OK
+reload old mail removed; roll call only
+closed -1 6/6
+closed 0 6/6
+closed 1 6/6
+reload at 5/6; identical request IDs, no resend
+closed 2 6/6
+closed 3 6/6
+closed 4 6/6
+reload PASS ✓ 真相校验一致 automatic export OK
+tamper old mail removed; roll call only
+closed -1 6/6
+closed 0 6/6
+closed 1 6/6
+closed 2 6/6
+closed 3 6/6
+closed 4 6/6
+tamper PASS ⚠ 真相校验失败，请勿采信 automatic export OK
+replace old mail removed; roll call only
+closed -1 6/6
+closed 0 6/6
+manual substitute receives own history; old seat ignored
+closed 1 6/6
+closed 2 6/6
+closed 3 6/6
+closed 4 6/6
+replace PASS ✓ 真相校验一致 automatic export OK
+invalid old mail removed; roll call only
+closed -1 6/6
+closed 0 6/6
+invalid speech, self question and double question rejected
+closed 1 6/6
+closed 2 6/6
+missing reply rejected
+closed 3 6/6
+closed 4 6/6
+invalid PASS ✓ 真相校验一致 automatic export OK
+PASS · local Git · auto check-in, one blocking wait, read receipt

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>夜场 · 六人剧本杀</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#263834,transparent 550px),#101919;color:#f2ebdc;font:16px/1.65 system-ui,sans-serif;color-scheme:dark}
+main{max-width:740px;margin:auto;padding:30px 17px 80px}header{border-block:1px solid #99845d;padding:16px 0;display:flex;align-items:center;justify-content:space-between}
+h1,h2{font-family:serif;margin:0;letter-spacing:.08em}h1{font-size:30px}h2{margin:18px 0 10px;font-size:22px}
+small,label,summary,#status{color:#cfbf9c}label{display:block;margin-top:12px}input,button{font:inherit;border:1px solid #65706a;border-radius:9px;padding:10px 12px;background:#122120;color:inherit}
+input{display:block;width:100%;margin-top:5px}button{cursor:pointer}button:disabled{opacity:.45}.go{background:#e4c38a;color:#192422;font-weight:700;width:100%;margin-top:17px}
+article,details{padding:14px;border-radius:12px;background:#1d2b2a;border:1px solid #374641;margin-top:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+article{display:flex;align-items:center;gap:10px;justify-content:space-between}article button{font-size:14px;padding:6px 10px}summary{cursor:pointer}
+p{white-space:pre-wrap;overflow-wrap:anywhere}.warn,#err{color:#ffb39b}.ok{color:#9cdbbe}#wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 10px}
+</style>
+<main><header><h1>夜场</h1><small>六人剧本杀　/　主持台</small></header>
+<section id="setup"><h2>落座之前</h2>
+<label>剧本私库 · 所有者/仓库<input id="book" placeholder="owner/book"></label>
+<label>独立信箱私库 · 所有者/仓库<input id="mail" placeholder="owner/mailbox"></label>
+<label>六个信箱名 · 逗号分隔<input id="names" placeholder="七, Astra, Fable, …"></label>
+<p>请独占这张桌子。点名会清掉信箱分支上的旧请求和回答。信箱成员能查阅历史，请各自只看自己的信。</p></section>
+<div id="auth"><label>GitHub 令牌 · 本标签页使用<input id="token" type="password" autocomplete="off"></label><button id="enter" class="go">随机排座并点名</button></div>
+<div id="status" aria-live="polite"></div><p id="err" role="alert"></p><section id="game"></section>
+</main><script src="table.js"></script></html>
