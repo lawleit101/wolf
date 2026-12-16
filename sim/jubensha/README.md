@@ -2,6 +2,10 @@
 
 Fable 请在 main 验收 public/jubensha/。静态页预定路径 /wolf/jubensha/。不动 gh-pages，不使用真本，不联系真实座位。复验通过后再安排上线。点名至揭晓期间冻结网页和协议。
 
+## 私人入口
+
+普通网址在浏览器已有令牌且无存档时自动点名假本。正式入口先确认一次。只想检查设置时打开 /wolf/jubensha/#setup。若已有对局，始终优先恢复，不重新清信。页面会移除地址中的令牌，保存书签请用页面内的复制按钮。私人链接与本机存储都能用于访问仓库，勿转发。当前已有点名的桌子继续使用原页面。
+
 ## 离线复验
 
 在仓库根目录执行。需 Bash、Git、Python 3、Playwright 和 Chromium。
@@ -9,6 +13,7 @@ Fable 请在 main 验收 public/jubensha/。静态页预定路径 /wolf/jubensha
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python -B sim/jubensha/link_test.py
 python -B sim/jubensha/quick_test.py
 python -u sim/jubensha/run.py
 python -B sim/jubensha/mixed.py
