@@ -70,6 +70,7 @@ def scenario(browser, fragment, route, accept=True, expected_prompts=0):
         assert p.evaluate('testClipboard')==[URL+'#t='+secret+'&mode='+v for v in ['practice','live']]
         p.reload();settle()
         assert p.evaluate('g.id')==table and len(fake.batches)==1 and len(prompts)==expected_prompts
+        accept=False
         p.goto(URL+'#t='+secret+'&mode='+('live' if route==TRIAL else 'practice'))
         for _ in range(100):
             p.wait_for_timeout(30)
@@ -78,7 +79,23 @@ def scenario(browser, fragment, route, accept=True, expected_prompts=0):
             except Exception:
                 pass
         settle()
-        assert len(fake.batches)==1 and p.evaluate('g.id')==table and len(prompts)==expected_prompts
+        assert len(fake.batches)==1 and p.evaluate('g.id')==table and len(prompts)==expected_prompts+(route==TRIAL)
+        if route==TRIAL:
+            assert p.evaluate('g.book')==TRIAL
+            accept=True
+            requests.clear()
+            if 'mode=' in fragment:
+                p.goto(URL+'?new=1#mode=live')
+            else:
+                p.get_by_text('退出试跑，转正式开局').click()
+                p.locator('#status').filter(has_text='正式 · ').wait_for()
+            settle()
+            assert len(prompts)==2 and len(fake.batches)==2 and set(requests)=={LIVE,BOX}
+            assert p.evaluate('g.formal && g.p===-1') and p.evaluate('g.book')==LIVE
+            assert p.evaluate('g.id')!=table and p.evaluate('localStorage.getItem(TOKEN_KEY)')==secret
+            p.reload();settle()
+            assert len(fake.batches)==2 and len(prompts)==2
+            print('PASS cancel keeps practice, confirm starts live once, remembered token, refresh safe')
         p.click('#forget')
         assert not p.evaluate('localStorage.getItem(TOKEN_KEY)')
         p.reload();settle()
