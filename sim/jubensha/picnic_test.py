@@ -29,8 +29,9 @@ def play(browser,case,book,truth):
     def batch():
         return {i:(n.lower(),json.loads(fake.data[fake.tree('req')['mail/req-'+n.lower()+'.json']]))
                 for i,n in enumerate(state()['names']) if n!='他'}
+    p.evaluate("document.querySelector('#custom').open=true")
     for k,v in dict(book='test/book',mail='test/box',token='test-only').items():p.fill('#'+k,v)
-    p.evaluate("document.querySelector('#setup details').open=true")
+    p.evaluate("document.querySelector('#setup details:not(#custom)').open=true")
     human={'caught':0,'tie':2,'escaped':5}[case]
     p.fill('#exclude','他 '+' '.join(str(n+1) for n in range(6) if n!=human))
     click('#enter')

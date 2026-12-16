@@ -29,7 +29,7 @@ class Fake:
     def handle(self,r):
         url=r.request.url
         if url.startswith(URL):
-            f=url[len(URL):] or 'index.html'
+            f=url[len(URL):].split('?')[0] or 'index.html'
             assert f in ('index.html','table.js','rules.js','engine.js')
             return r.fulfill(path=WEB/f)
         if not url.startswith(API):return r.abort()
@@ -76,8 +76,9 @@ def play(browser,case):
     p.on('pageerror',lambda e:errors.append(str(e)) or print('PAGE ERROR',e))
     p.on('download',lambda d:downloads.append(d))
     p.goto(URL)
+    p.evaluate("document.querySelector('#custom').open=true")
     for k,v in dict(book='test/book',mail='test/box',token='fake-secret').items():p.fill('#'+k,v)
-    p.evaluate("document.querySelector('#setup details').open=true")
+    p.evaluate("document.querySelector('#setup details:not(#custom)').open=true")
     p.fill('#exclude','他 2 3 4 5 6\n七 1 2 3 4 5')
     def sync():
         for _ in range(600):
@@ -92,7 +93,10 @@ def play(browser,case):
     def reauth():
         p.evaluate('sessionStorage.clear()')
         p.reload();sync()
+        assert p.is_visible('#forget') and not p.is_visible('#token')
+        click('#forget')
         assert p.is_visible('#token') and not p.locator('#submit').count()
+        assert p.evaluate('!localStorage.getItem(TOKEN_KEY)&&!sessionStorage.getItem(KEY)')
         p.fill('#token','fake-secret')
         click('#enter')
     def state():return p.evaluate('g')

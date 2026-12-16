@@ -1,6 +1,21 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY='wolf.jubensha.v2', phases=['点名','自我介绍','第一轮线索','第二轮线索','最后陈述','投票','揭晓'];
+const TOKEN_KEY='wolf.jubensha.credential.v1';
+const practiceRepo='lawleit101/frostridge', liveRepo='lawleit101/blg-game';
+const defaultMail='lawleit101/zhixie-weiji';
+let formal=false;
+function mode(real){
+  if(busy||g)return;
+  if(real&&!formal&&!confirm('切换到正式剧本？点名会清除上一局的信件。全员到齐后仍须你点开始。'))return;
+  formal=real;
+  $('book').value=real?liveRepo:practiceRepo;
+  $('practice').setAttribute('aria-pressed',String(!real));
+  $('live').setAttribute('aria-pressed',String(real));
+  $('modeHint').textContent=real?'正式剧本 · 请确认所有选手都已准备好。':'春游假本 · 练习收发信、投票和保存记录。';
+  $('modeHint').className=real?'warn':'ok';
+  draw();
+}
 const check=(ok,why)=>{if(!ok)throw Error(why)};
 const uuid=()=>crypto.randomUUID();
 const text=x=>typeof x==='string' && !!x.trim();
@@ -201,6 +216,8 @@ async function start(){
 async function setup(){
   const book=$('book').value.trim(),mail=$('mail').value.trim();
   check(repoName(book)&&repoName(mail)&&book.toLowerCase()!==mail.toLowerCase(),'需要两个不同的私库');
+  check(formal||book.toLowerCase()!==liveRepo,'请先切换到正式开局并确认');
+  check(!formal||book.toLowerCase()!==practiceRepo,'假本请使用假本试跑');
   const {names,blocked}=arrange($('exclude').value);
   const meta=await privateRepo(book);
   const box=await privateRepo(mail);
@@ -211,7 +228,7 @@ async function setup(){
   await Promise.all(['mail-req','mail-ans'].map(b=>api(mail,'/git/ref/heads/'+b)));
   const models={};
   for(const n of Object.keys(providers))if($('model'+n).value.trim())models[n]=$('model'+n).value.trim();
-  g={book,mail,names,blocked,models,roles,ref,id:uuid(),rounds:{},closed:{},changes:[],returned:[],history:names.map(()=>[])};
+  g={book,mail,formal,names,blocked,models,roles,ref,id:uuid(),rounds:{},closed:{},changes:[],returned:[],history:names.map(()=>[])};
   await loadKeys();stage(-1);
 }
 function replace(i){
@@ -334,13 +351,15 @@ function judge(){
 }
 function draw(){
   $('setup').hidden=!!g;$('auth').hidden=!!token&&!!g;
-  $('enter').textContent=g?'恢复主持':'随机排座并点名';
+  $('keyEntry').hidden=!!token;
+  $('credentials').hidden=!(localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(KEY));
+  $('enter').textContent=g?'恢复主持':formal?'正式开局 · 点名':'假本试跑 · 点名';
   if(!g)return;
   player();
   const area=$('game'),opened=Array.from(area.querySelectorAll('details[open] summary'),e=>e.textContent);
   area.replaceChildren();
   const waiting=indices().filter(i=>!g.got[i]);
-  $('status').textContent='桌次 '+g.id.slice(0,8)+' · '+phases[g.p+1]+' · '+(g.pending.length?'正在发信':g.p===5?(g.finished?'已结束':'待判词'):(6-waiting.length)+'/6 已交')+
+  $('status').textContent=((g.formal??(g.book.toLowerCase()===liveRepo))?'正式 · ':'试跑 · ')+'桌次 '+g.id.slice(0,8)+' · '+phases[g.p+1]+' · '+(g.pending.length?'正在发信':g.p===5?(g.finished?'已结束':'待判词'):(6-waiting.length)+'/6 已交')+
     (g.p<5&&waiting.length?' · 还差 '+waiting.map(i=>label(i)+' '+who(g.names[i])).join('、'):'');
   if(g.p<5){
     if(g.p===-1&&g.closed[-1]&&token)button('全员到齐 · 开始',start,area,'go').id='start';
@@ -373,7 +392,7 @@ async function run(action){
     return;
   }
   if(localStorage.getItem(KEY)!==saved){$('err').textContent='另一标签页更新了存档，请关闭本页。';return}
-  busy=true;clearTimeout(timer);$('err').textContent='';
+  busy=true;$('enter').disabled=true;$('forget').disabled=true;clearTimeout(timer);$('notice').textContent='';$('err').textContent='';
   try{
     if(action)await action();
     if(g.pending.length)await send();
@@ -387,20 +406,52 @@ async function run(action){
   }catch(e){
     if(JSON.stringify(g)!==saved){g=JSON.parse(saved);$('player').dataset.key=''}
     $('err').textContent=e.message+'。可重新尝试。';
-    if(!g||/GitHub 40[13]/.test(e.message))token='';
+    if(/GitHub 40[134]/.test(e.message)||(!g&&!localStorage.getItem(TOKEN_KEY)))token='';
   }finally{
-    draw();busy=false;
+    draw();busy=false;$('enter').disabled=false;$('forget').disabled=false;
     if(g&&token&&(g.pending.length||g.p!==5&&!(g.p===-1&&g.closed[-1])))
       timer=setTimeout(()=>run(),4500);
   }
 }
 for(const n of Object.keys(providers))add('input','',add('label',n,$('models'))).id='model'+n;
+function forget(){
+  clearTimeout(timer);
+  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem('wolf.jubensha.picnic.v1');
+  token='';keys={};$('token').value='';
+  draw();
+  $('notice').textContent='令牌已从此浏览器移除，对局与草稿已保留。';
+}
+$('forget').onclick=forget;
+window.addEventListener('storage',e=>{
+  if(e.key===TOKEN_KEY&&!e.newValue){
+    clearTimeout(timer);token='';keys={};sessionStorage.removeItem(KEY);$('token').value='';draw();
+  }
+});
+$('practice').onclick=()=>mode(false);
+$('live').onclick=()=>mode(true);
 $('enter').onclick=()=>{
-  token=$('token').value.trim();
-  if(!token){$('err').textContent='请输入令牌';return}
-  $('token').value='';sessionStorage.setItem(KEY,token);
-  run(g?loadKeys:setup);
+  if(busy)return;
+  const entered=$('token').value.trim();
+  if(!entered&&!token){$('err').textContent='请输入令牌';return}
+  token=entered||token;
+  $('token').value='';
+  run(async()=>{
+    if(g){
+      await privateRepo(g.mail);
+      await loadKeys();
+    }else await setup();
+    // Never write credentials into the game snapshot or exported record.
+    localStorage.setItem(TOKEN_KEY,token);
+    sessionStorage.removeItem(KEY);
+  });
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&g&&token&&(g.p!==5||g.pending.length))run()});
-draw();
-if(g&&(token=sessionStorage.getItem(KEY)))run(loadKeys);
+$('mail').value=defaultMail;
+token=localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(KEY)||'';
+if(!g)mode(false);
+else{
+  draw();
+  if(token)run(loadKeys);
+}

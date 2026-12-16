@@ -36,7 +36,8 @@ with sync_playwright() as pw:
         r.fulfill(json={'choices':[{'message':{'content':out}}]})
     ctx.route('**/*',handle)
     p.goto(URL)
-    p.evaluate("document.querySelector('#setup details').open=true")
+    p.evaluate("document.querySelector('#setup details:not(#custom)').open=true")
+    p.evaluate("document.querySelector('#custom').open=true")
     for k,v in dict(book='test/book',mail='test/box',token='fake-secret',exclude='他 2 3 4 5 6\n七 1 3 4 5 6').items():
         p.fill('#'+k,v)
     for n,k in routes.values():p.fill('#model'+n,'fake-'+k)
