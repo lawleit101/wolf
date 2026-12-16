@@ -223,7 +223,7 @@ function replace(i){
 }
 function adjudicate(){
   check(g.actual===g.hash&&g.killer,'真相校验或凶手行有误');
-  check(g.judgments.every(j=>j.hit&&text(j.ruling)),'请填写每一项判定和判词');
+  check(g.judgments.every(j=>['yes','no'].includes(j.hit)),'请选择猜中或未中，判词可不写');
   check(g.penalties.every(n=>Number.isSafeInteger(+n)&&+n>=0),'犯规次数须为非负整数');
   g.finished=true;stage(5);
 }
@@ -326,7 +326,7 @@ function judge(){
   add('h2','写本者 Astra · 判秘密');
   g.judgments.forEach((j,k)=>{
     field($('game'),'hit'+k,label(j.i)+' 猜 '+label(j.to-1)+' · '+j.a,j,'hit',[['','待判'],['yes','猜中'],['no','未中']]);
-    field($('game'),'ruling'+k,'公开判词',j,'ruling');
+    field($('game'),'ruling'+k,'公开判词（可不写）',j,'ruling');
   });
   add('h2','你的裁定 · 每次犯规扣 1 分');
   g.names.forEach((_,i)=>field($('game'),'penalty'+i,label(i),g.penalties,i,null,'input'));

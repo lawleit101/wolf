@@ -89,6 +89,12 @@ def play(browser,case):
         p.click(selector,timeout=3000);sync()
     def tick():
         sync();p.evaluate('run()');sync()
+    def reauth():
+        p.evaluate('sessionStorage.clear()')
+        p.reload();sync()
+        assert p.is_visible('#token') and not p.locator('#submit').count()
+        p.fill('#token','fake-secret')
+        click('#enter')
     def state():return p.evaluate('g')
     def letter(i):
         g=state()
@@ -132,7 +138,7 @@ def play(browser,case):
             assert not p.locator('#vote option[value="1"]').count()
             p.select_option('#vote','2');p.fill('#reason','线索');p.select_option('#to1','2');p.fill('#guess1','色卡2')
         if case=='reload' and step==2:
-            p.reload();sync()
+            reauth()
             assert p.input_value('#speech')=='说2-0'
         click('#submit')
         for i in range(1,5):f.send(req[i],answer(i))
@@ -146,9 +152,9 @@ def play(browser,case):
             assert state()['p']==1 and len(state()['got'])==5 and len(f.batches)==3
             print('still waiting after %.2fs; no substitution'%(time.monotonic()-t),flush=True)
         if step==2 and case=='reload':
-            p.reload();sync()
+            reauth()
             assert len(state()['got'])==5 and len(f.batches)==4
-            print('draft + submitted 5/6 survived refresh; no resend')
+            print('draft + submitted 5/6 survived refresh and token re-entry; no resend')
         if step==1 and case=='revise':
             f.send(req[1],answer(1).replace('说1-1','修订'));tick()
             assert '修订' not in p.inner_text('#game')
@@ -181,7 +187,12 @@ def play(browser,case):
     if case=='tamper':
         assert '校验失败' in p.inner_text('#game') and not p.locator('#finish').count()
         print('tamper PASS mismatch blocks scoring');ctx.close();return
-    p.select_option('#hit0','yes');p.fill('#ruling0','符合色卡要点')
+    if case=='revise':
+        p.click('#finish')
+        assert '猜中或未中' in p.inner_text('#err') and not state().get('finished')
+        print('empty decision blocked, testing blank ruling')
+    else:p.fill('#ruling0','符合色卡要点')
+    p.select_option('#hit0','yes')
     p.fill('#penalty2','1')
     click('#finish')
     p.wait_for_timeout(150)

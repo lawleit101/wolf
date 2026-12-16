@@ -1,0 +1,116 @@
+PASS · 18 项回信解析
+PASS · 额外 4 项边界检查
+late clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+5/6 waiting on Opus for 180 real seconds
+still waiting after 180.03s; no substitution
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+late PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+revise clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+revision locked; malformed markers, unmarked text and 150/40 cuts OK
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+empty decision blocked, testing blank ruling
+revise PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+reload clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+draft + submitted 5/6 survived refresh; no resend
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+reload PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+tie clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+self vote and missing seat returned individually; five votes unchanged
+step 5 closed 6/6
+tie PASS 最高票平票，凶手逃脱 SHA-256, secrets, penalty, MVP and export OK
+replace clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+manual substitute: earlier letters + own role; former seat ignored
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+replace PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+tamper clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+tamper PASS mismatch blocks scoring
+original truth SHA-256 e0834e94b19698663d0534e852599a6184c457b96eeb13d46cc07ebb9811a667
+caught phone seat 1 start hash OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+caught PASS 好人获胜 MVP 1号·阿禾 individual scripts, clues, scores and export OK
+tie phone seat 3 start hash OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+tie PASS 最高票平票，凶手逃脱 MVP 3号·老丘 individual scripts, clues, scores and export OK
+escaped phone seat 6 start hash OK
+step 1 closed 6/6
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+escaped PASS 凶手逃脱 MVP 3号·老丘 individual scripts, clues, scores and export OK
+mixed PASS · phone + Opus + 4 mock providers · distinct fake keys · 24 calls · five-way MVP
+PASS · disposable local Git · Opus automatic check-in, six deliveries, five replies, no read receipt
+reload clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+step 2 closed 6/6
+draft + submitted 5/6 survived refresh and token re-entry; no resend
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+reload PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+revise clean startup; all present; manual start; exclusions OK
+step 1 closed 6/6
+revision locked; malformed markers, unmarked text and 150/40 cuts OK
+step 2 closed 6/6
+step 3 closed 6/6
+step 4 closed 6/6
+step 5 closed 6/6
+empty decision blocked, testing blank ruling
+revise PASS 好人获胜 SHA-256, secrets, penalty, MVP and export OK
+PASS · local Git simultaneous round 1 5/5 same final snapshot
+PASS · local Git simultaneous round 2 5/5 same final snapshot
+PASS · local Git simultaneous round 3 5/5 same final snapshot
+PASS · local Git simultaneous round 4 5/5 same final snapshot
+PASS · local Git simultaneous round 5 5/5 same final snapshot
+PASS · committed bytes only · working copy ignored · committed CRLF mismatch blocked · no story text in output
+SMOKE ONLY · local fake mail · elapsed 6.2s
+Private GitHub bridge · one authorized connection · simulated players · browser with test book
+original truth SHA-256 e0834e94b19698663d0534e852599a6184c457b96eeb13d46cc07ebb9811a667
+real mailbox round trip 0
+caught phone seat 1 start hash OK
+real mailbox round trip 1
+step 1 closed 6/6
+real mailbox round trip 2
+step 2 closed 6/6
+real mailbox round trip 3
+step 3 closed 6/6
+real mailbox round trip 4
+step 4 closed 6/6
+real mailbox round trip 5
+step 5 closed 6/6
+real mailbox round trip 6
+caught PASS 好人获胜 MVP 1号·阿禾 individual scripts, clues, scores and export OK
+PASS · 7 batches x 5 request readbacks · 6 rounds x 5 concurrent replies verified per snapshot · main unchanged

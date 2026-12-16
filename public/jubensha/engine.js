@@ -57,7 +57,15 @@ function envelope(i,sub=false,retry=''){
 const number=s=>Number(String(s).replace(/[一二三四五六]/g,c=>'一二三四五六'.indexOf(c)+1));
 function target(s){
   const m=s.trim().match(/^(?:(?:我)?(?:投票给|投给|投|选|问|回答|猜测?|给|向)|@|第|\s)*([1-6一二三四五六])(?!\d)\s*号?(?:问的)?[·]?\s*[:：,，、.。-]?\s*([\s\S]*)$/);
-  if(!m)return null;
+  if(!m){
+    const rest=s.trim().replace(/^(?:(?:我)?(?:投票给|投给|投|选|问|回答|猜测?|给|向)|@|\s)+/,'');
+    for(const role of [...g.roles].sort((a,b)=>b.length-a.length)){
+      if(!rest.startsWith(role))continue;
+      const tail=rest.slice(role.length).match(/^\s*(?:(?:问的)?\s*[:：]|问的|$)\s*([\s\S]*)$/);
+      if(tail)return {to:g.roles.indexOf(role)+1,a:tail[1].trim()};
+    }
+    return null;
+  }
   const to=number(m[1]),role=g.roles[to-1];
   let a=m[2].trim();
   if(a.startsWith(role)&&a.length>role.length)a=a.slice(role.length).replace(/^[：:，, ]+/,'');
@@ -66,46 +74,70 @@ function target(s){
 function fields(raw){
   const out={};
   const normalized=raw.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\*\*/g,'');
-  const re=/(?:[【\[「〔《(（]\s*|(?:^|\n)\s*)(回\s*答|答复|发\s*言|最后陈述|自我介绍|提\s*问|问题|投\s*票|理\s*由|猜\s*秘\s*密|猜测秘密)\s*(?:[】\]」〕》)）]|[:：])\s*[:：]?/gm;
-  const parts=[...normalized.matchAll(re)];
+  const words='回\\s*答|答复|发\\s*言|最后陈述|自我介绍|提\\s*问|问题|投\\s*票|理\\s*由|猜\\s*秘\\s*密|猜测秘密';
+  function alias(k){
+    k=k.replace(/\s/g,'');
+    return ({答复:'回答',最后陈述:'发言',自我介绍:'发言',问题:'提问',猜测秘密:'猜秘密'})[k]||k;
+  }
+  const wanted=g.p===4?['投票','理由','猜秘密']:['回答','发言','提问'];
+  const find=re=>[...normalized.matchAll(re)].filter(m=>wanted.includes(alias(m[1])));
+  let parts=find(new RegExp('[【\\[「〔《(（]\\s*('+words+')\\s*[】\\]」〕》)）]\\s*[:：]?','g'));
+  if(!parts.length)parts=find(new RegExp('(?:^|\\n)\\s*('+words+')\\s*[:：]','g'));
   parts.forEach((m,n)=>{
-    let k=m[1].replace(/\s/g,'');
-    k=({答复:'回答',最后陈述:'发言',自我介绍:'发言',问题:'提问',猜测秘密:'猜秘密'})[k]||k;
+    const k=alias(m[1]);
     (out[k]??=[]).push(normalized.slice(m.index+m[0].length,parts[n+1]?.index).trim());
   });
   return out;
 }
 function parse(raw,i){
   check(text(raw),'空回信');
-  if(g.p===-1){check(raw.trim()==='到','请回「到」');return {raw}}
+  if(g.p===-1){check(/^到[。.！!]?$/.test(raw.trim()),'请回「到」');return {raw}}
   const f=fields(raw),cut=[],notes=[];
   function clip(s,n,k){
     const chars=Array.from(s.trim());
     if(chars.length>n)cut.push(k);
     return chars.slice(0,n).join('');
   }
+  // Ordinary prose such as “三点出门” is not an address.
+  function addressed(x){
+    if(/^\s*@?\s*第?[1-6一二三四五六](?!\s*(?:号|[:：]))/.test(x))return null;
+    return target(x);
+  }
+  function lines(k){
+    return (f[k]||[]).flatMap(x=>x.split(/\n+|[;；]\s*(?=@?\s*[1-6一二三四五六]\s*号)|(?<=。)\s*(?=@?[1-6]号[:：])/))
+      .map(x=>x.trim()).filter(x=>x&&x!=='无');
+  }
   function list(k){
-    return (f[k]||[]).flatMap(x=>x.split(/[;；\n]+|(?<=。)\s*(?=@?[1-6]号)/)).map(x=>x.trim()).filter(x=>x&&x!=='无');
+    const out=[];
+    for(const x of lines(k)){
+      if(out.length&&!addressed(x))out[out.length-1]+='\n'+x;
+      else out.push(x);
+    }
+    return out;
   }
   if(g.p===4){
     const value=f.投票?.[0]??raw.normalize('NFKC').split('\n')[0];
     const t=target(value);
-    check(t&&t.to!==i+1&&!/[1-6一二三四五六]\s*号/.test(t.a)&&!/(弃票|不投)/.test(value)&&!(f.投票?.length>1),'必须投一个其他座位，写清座位号');
+    const multiple=f.投票
+      ? /^(?:\s*(?:我投给|我投|投给|投|选|@|第)?\s*)[1-6一二三四五六]\s*号?\s*(?:[、,，和或\/及与;；]|\s)\s*@?[1-6一二三四五六]\s*号/.test(value)
+      : /[1-6一二三四五六]\s*号/.test(t?.a||'');
+    check(t&&t.to!==i+1&&!multiple&&!/(弃票|不投)/.test(value)&&!(f.投票?.length>1),'必须投一个其他座位，写清座位号');
     const guesses=[];
     for(const s of list('猜秘密')){
       const a=target(s);
       if(a&&a.a&&a.to!==i+1&&guesses.length<2&&!guesses.some(x=>x.to===a.to))guesses.push(a);
       else notes.push('忽略无效或超额猜测');
     }
-    return {raw,cut,notes,vote:t.to,reason:f.理由?.[0]||t.a||'未写理由',guesses};
+    return {raw,cut,notes,vote:t.to,reason:f.理由?.[0]||t.a.replace(/^[，,。.、\s]+/,'')||'未写理由',guesses};
   }
-  const answers=[],todo=questions(i,g.p),items=list('回答');
-  for(const q of todo){
-    const match=items.map(target).find(a=>a?.to===q.j+1);
-    const a=match?.a||(todo.length===1&&!target(items[0]||'')?items[0]:'');
+  const answers=[],todo=questions(i,g.p),items=list('回答'),plain=lines('回答');
+  const ordered=plain.length===todo.length&&!plain.some(addressed);
+  todo.forEach((q,n)=>{
+    const match=items.map(addressed).find(a=>a?.to===q.j+1);
+    const a=match?.a||(ordered?plain[n]:todo.length===1&&!addressed(items[0]||'')?items[0]:'');
     if(!a)notes.push('漏答 '+label(q.j));
     answers.push({to:q.j+1,a:a?clip(a,60,'答 '+label(q.j)):'（未回答）'});
-  }
+  });
   let ask=null;
   const t=target(f.提问?.[0]||'');
   if(t&&t.a&&t.to!==i+1&&g.p<3){
@@ -135,6 +167,6 @@ function finalText(){
   const s=tally();
   return [report(4),verdict(),g.truth,s.result,...s.rows.map(r=>r.seat+'　'+r.count+' 票 · 投票 '+r.vote+
     ' / 猜中 '+r.hit+' / 守密 '+r.kept+' / 犯规扣 '+r.penalty+' / 总分 '+r.total),
-    ...g.judgments.map(j=>label(j.i)+' 猜 '+label(j.to-1)+' · '+(j.hit==='yes'?'中':'未中')+' · '+j.ruling),
+    ...g.judgments.map(j=>label(j.i)+' 猜 '+label(j.to-1)+' · '+(j.hit==='yes'?'中':'未中')+(text(j.ruling)?' · '+j.ruling:'')),
     'MVP　'+s.mvp.join('、')].join('\n');
 }
