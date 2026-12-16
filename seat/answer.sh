@@ -2,6 +2,7 @@
 # 用法: seat/answer.sh 名字 ID 回答文件
 # 把这个座位的回答写回信箱。
 set -eu
+export PYTHONUTF8=1
 ORIG="$1"; NAME="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"; ID="$2"; FILE="$3"
 DIR="${WOLF_MAIL_DIR:-$HOME/.wolf-mail}-ans"
 REPO="${WOLF_REPO:-https://github.com/lawleit101/wolf}"

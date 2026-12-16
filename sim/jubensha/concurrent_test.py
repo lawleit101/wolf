@@ -8,7 +8,7 @@ names=['Opus','Grok','豆包','大肥鱼','Gemini']
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     remote=root/'origin'
-    env=dict(os.environ,WOLF_REPO=str(remote),JBS_HOME=str(root/'seats'),
+    env=dict(os.environ,PYTHONUTF8="0",PYTHONIOENCODING="gbk",WOLF_REPO=str(remote),JBS_HOME=str(root/'seats'),
              GIT_AUTHOR_NAME='Sim',GIT_COMMITTER_NAME='Sim',
              GIT_AUTHOR_EMAIL='sim@example.org',GIT_COMMITTER_EMAIL='sim@example.org')
     def git(*args):

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # A private, per-seat workspace keeps the existing scripts away from Wolf's remotes.
 set -euo pipefail
+export PYTHONUTF8=1
 : "${WOLF_REPO:?请先设定独立私有信箱仓库 WOLF_REPO}"
 name=${1:?需要信箱名}
+reply_name=$(printf %s "$name" | tr "[:upper:]" "[:lower:]")
 [[ "$name" != */* && "$name" != .* && "$name" != -* && "$name" != *" "* ]] || exit 2
 [[ "$WOLF_REPO" != *lawleit101/wolf* ]] || { echo '拒绝公开信箱' >&2; exit 2; }
 base=$(cd "$(dirname "$0")" && pwd)
@@ -14,7 +16,7 @@ trap 'rm -f "$tmp"' EXIT
 submit() {
   local id=$1 file=$2
   for attempt in 1 2 3 4; do
-    if "$base/answer.sh" "$name" "$id" "$file" >&2; then return 0; fi
+    if "$base/answer.sh" "$reply_name" "$id" "$file" >&2; then return 0; fi
     sleep $((RANDOM%5+1))
   done
   echo "未送达，请用同一 ID 重试 $id" >&2
